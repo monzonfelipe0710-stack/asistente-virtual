@@ -27,15 +27,22 @@ export default function ScrollFloat({
   const containerRef = useRef(null);
   const text = typeof children === "string" ? children : "";
 
-  const splitText = useMemo(() => (
-    text.split(" ").map((word, wordIndex) => (
-      <span className="scroll-float__word" key={`${word}-${wordIndex}`}>
-        {Array.from(word).map((char, charIndex) => (
-          <span className="scroll-float__char" key={`${char}-${charIndex}`}>{char}</span>
-        ))}
-      </span>
-    ))
-  ), [text]);
+  const splitText = useMemo(
+    () =>
+      text.split(" ").flatMap((word, wordIndex) => [
+        wordIndex > 0 ? (
+          <span className="scroll-float__space" key={`space-${wordIndex}`}>
+            {" "}
+          </span>
+        ) : null,
+        <span className="scroll-float__word" key={`word-${wordIndex}`}>
+          {Array.from(word).map((char, charIndex) => (
+            <span className="scroll-float__char" key={`${char}-${charIndex}`}>{char}</span>
+          ))}
+        </span>,
+      ]),
+    [text]
+  );
 
   useLayoutEffect(() => {
     const element = containerRef.current;

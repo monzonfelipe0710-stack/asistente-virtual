@@ -51,3 +51,4 @@ ingestion/data/raw/
 server/eval-resultados/
 # Guiones de preguntas para precalentar la caché antes de una demo (scripts/precalentar-guion.js)
 server/guion*.txt
+.tesseract/

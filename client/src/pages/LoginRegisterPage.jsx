@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../components/common/Toast";
 import ChatBotAvatar from "../components/ChatBotAvatar";
 import { Kicker, DisplayTitle, Lead } from "../components/common/editorial";
-import { triggerOnboardingForUser } from "../components/common/BotOnboardingModal";
+import { triggerOnboardingForUser } from "../lib/onboarding";
 import { promptSaveCredentials } from "../lib/credentialManager";
 import { apiErrorMessage } from "../lib/api";
 

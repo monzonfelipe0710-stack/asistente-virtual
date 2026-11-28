@@ -1,220 +1,243 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as metricasService from "../../services/metricas";
+import { useTramites } from "../../hooks/useTramites";
+import { useToast } from "../common/Toast";
+import { TableSkeleton } from "./Skeleton";
+import {
+  Badge,
+  BarRow,
+  EmptyState,
+  PageHeader,
+  PanelCard,
+  StatCard,
+} from "./ui";
+import { formatDate } from "../../utils/date";
+import { downloadCsv } from "../../lib/adminCsv";
 import { apiErrorMessage } from "../../lib/api";
-import { listar as listarTramites } from "../../services/tramites";
-import { porTramite, sinRespuesta } from "../../services/metricas";
-import PendingBackend from "./PendingBackend";
 
-function Metric({ label, value, hint }) {
-  return (
-    <div className="rounded-xl border border-line bg-paper p-5 md:p-6">
-      <p className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-      <p className="mt-3 mb-0 text-3xl font-extrabold tracking-tight text-ink tabular-nums">{value}</p>
-      {hint && <p className="mt-2 mb-0 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
-function SectionMessage({ children }) {
-  return <p className="m-0 px-5 py-8 text-sm text-muted">{children}</p>;
+function truncar(texto, max = 140) {
+  const valor = String(texto || "");
+  return valor.length > max ? `${valor.slice(0, max)}…` : valor;
 }
 
 export default function ReportsPage() {
+  const addToast = useToast();
+  const { tramites } = useTramites();
+  const [filtros, setFiltros] = useState({ desde: "", hasta: "", tramiteId: "" });
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [tramites, setTramites] = useState([]);
-  const [porTramiteData, setPorTramiteData] = useState([]);
-  const [sinRespuestaData, setSinRespuestaData] = useState([]);
-  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
+  const nombresTramites = useMemo(() => {
+    const mapa = new Map();
+    for (const tramite of tramites) mapa.set(tramite.id, tramite.nombre);
+    return mapa;
+  }, [tramites]);
 
-    async function load() {
-      setLoading(true);
-      setErrors({});
-      setTramites([]);
-      setPorTramiteData([]);
-      setSinRespuestaData([]);
-      const results = await Promise.allSettled([
-        listarTramites(),
-        porTramite(),
-        sinRespuesta(),
+  const normalize = useCallback(
+    () => ({ ...filtros, tramiteId: filtros.tramiteId || undefined }),
+    [filtros]
+  );
+
+  const cargar = useCallback(async () => {
+    const parametros = normalize();
+    try {
+      const [resumen, sinRespuesta, porTramite, calificaciones] = await Promise.all([
+        metricasService.resumen(parametros),
+        metricasService.sinRespuesta(parametros),
+        metricasService.porTramite(parametros),
+        metricasService.calificaciones(parametros),
       ]);
-      if (!active) return;
-
-      const nextErrors = {};
-      if (results[0].status === "fulfilled" && Array.isArray(results[0].value)) {
-        setTramites(results[0].value);
-      } else {
-        nextErrors.tramites = results[0].status === "rejected"
-          ? apiErrorMessage(results[0].reason, "No se pudieron cargar los trámites.")
-          : "El servidor devolvió un formato inesperado.";
-      }
-      if (results[1].status === "fulfilled" && Array.isArray(results[1].value)) {
-        setPorTramiteData(results[1].value);
-      } else {
-        nextErrors.porTramite = results[1].status === "rejected"
-          ? apiErrorMessage(results[1].reason, "No se pudieron cargar las métricas por trámite.")
-          : "El servidor devolvió un formato inesperado.";
-      }
-      if (results[2].status === "fulfilled" && Array.isArray(results[2].value)) {
-        setSinRespuestaData(results[2].value);
-      } else {
-        nextErrors.sinRespuesta = results[2].status === "rejected"
-          ? apiErrorMessage(results[2].reason, "No se pudieron cargar las consultas sin respuesta.")
-          : "El servidor devolvió un formato inesperado.";
-      }
-      setErrors(nextErrors);
+      setData({ resumen, sinRespuesta, porTramite, calificaciones });
+      setError("");
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
       setLoading(false);
     }
+  }, [normalize]);
 
-    load();
-    return () => {
-      active = false;
-    };
-  }, [refreshKey]);
+  useEffect(() => {
+    Promise.resolve().then(cargar);
+  }, [cargar]);
 
-  const totalConsultas = useMemo(
-    () => porTramiteData.reduce((total, row) => total + (row?._count?._all || 0), 0),
-    [porTramiteData]
-  );
+  function cambiarFiltro(clave, valor) {
+    setLoading(true);
+    setFiltros((prev) => ({ ...prev, [clave]: valor }));
+  }
 
-  const nombrePorId = useMemo(
-    () => new Map(tramites.map((tramite) => [tramite.id, tramite.nombre])),
-    [tramites]
-  );
+  function limpiar() {
+    setLoading(true);
+    setFiltros({ desde: "", hasta: "", tramiteId: "" });
+  }
 
-  const ranking = useMemo(
-    () => [...porTramiteData]
-      .map((row) => ({
-        id: row.tramiteId ?? "eliminado",
-        nombre: row.tramiteId == null
-          ? "Trámite eliminado"
-          : nombrePorId.get(row.tramiteId) || `Trámite #${row.tramiteId}`,
-        cantidad: row?._count?._all || 0,
-      }))
-      .sort((a, b) => b.cantidad - a.cantidad),
-    [porTramiteData, nombrePorId]
-  );
-  const maxConsultas = ranking[0]?.cantidad || 1;
+  function exportar() {
+    const filas = data?.porTramite || [];
+    downloadCsv(
+      "reporte-consultas.csv",
+      ["Trámite", "Sector", "Consultas", "Satisfacción"],
+      filas.map((fila) => [
+        fila.nombre || nombresTramites.get(fila.tramiteId) || "Sin trámite",
+        fila.sector?.nombre || "",
+        fila.cantidad,
+        fila.satisfaccion ?? "",
+      ])
+    );
+    addToast("Reporte exportado.", "success");
+  }
+
+  const respuestas = data?.resumen?.respuestas || {};
+  const porTramite = data?.porTramite || [];
+  const sinRespuesta = Array.isArray(data?.sinRespuesta) ? data.sinRespuesta : [];
+  const motivos = data?.calificaciones?.porMotivo || [];
+  const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
+  const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
+  const satisfaccion = data?.calificaciones?.satisfaccion;
 
   return (
-    <div className="max-w-6xl">
-      <header className="border-b border-line/70 pb-8">
-        <p className="m-0 text-[11px] font-bold uppercase tracking-[0.22em] text-muted">
-          [ Administración · Información ]
-        </p>
-        <h1 className="mt-4 mb-0 text-3xl font-extrabold tracking-tight text-ink md:text-4xl">
-          Reportes y analíticas
-        </h1>
-        <p className="mt-4 mb-0 max-w-2xl text-base leading-relaxed text-muted">
-          Indicadores obtenidos de la actividad registrada en ChatAP. Los resultados pueden variar según los datos disponibles y los permisos de tu cuenta.
-        </p>
-      </header>
-
-      <div className="mt-6">
-        <PendingBackend
-          title="Los reportes ciudadanos todavía no están conectados"
-          description="Esta pantalla muestra métricas de consultas y trámites. La recepción y gestión de reportes enviados desde Soporte requiere un módulo y una API específicos en el backend; por eso esos reportes todavía no aparecen aquí."
-          className="mb-0"
-        />
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 text-xs text-muted" aria-live="polite" role="status">
-          {loading ? "Actualizando información…" : Object.keys(errors).length > 0 ? "Actualización finalizada con información incompleta" : "Datos actualizados desde el sistema"}
-        </p>
-        <button
-          type="button"
-          onClick={() => setRefreshKey((key) => key + 1)}
-          disabled={loading}
-          className="btn-ghost text-xs disabled:cursor-wait disabled:opacity-50"
-        >
-          {loading ? "Cargando…" : "Actualizar datos"}
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Reportes"
+        description="Consultá el volumen de preguntas, las respuestas que faltaron y la satisfacción por trámite."
+      >
+        <button type="button" onClick={exportar} className="btn-primary text-xs" disabled={!porTramite.length}>
+          Exportar CSV
         </button>
+      </PageHeader>
+
+      <div className="card card-border p-4 mb-6 flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="reportes-desde" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Desde</label>
+          <input id="reportes-desde" type="date" value={filtros.desde} onChange={(e) => cambiarFiltro("desde", e.target.value)} className="input-field text-sm" />
+        </div>
+        <div>
+          <label htmlFor="reportes-hasta" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Hasta</label>
+          <input id="reportes-hasta" type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} className="input-field text-sm" />
+        </div>
+        <div className="min-w-48 flex-1">
+          <label htmlFor="reportes-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
+          <select id="reportes-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
+            <option value="">Todos los trámites</option>
+            {tramites.map((tramite) => (
+              <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
+            ))}
+          </select>
+        </div>
+        <button type="button" onClick={limpiar} className="btn-ghost text-xs">Limpiar</button>
       </div>
 
-      {Object.keys(errors).length > 0 && (
-        <div role="alert" className="mt-5 rounded-xl border border-warn/40 bg-warn/5 p-4">
-          <p className="m-0 text-sm font-semibold text-ink">Parte de la información no está disponible</p>
-          <ul className="mt-2 mb-0 list-disc space-y-1 pl-5 text-sm text-muted">
-            {errors.tramites && <li>Trámites: {errors.tramites}</li>}
-            {errors.porTramite && <li>Métricas por trámite: {errors.porTramite}</li>}
-            {errors.sinRespuesta && <li>Consultas sin respuesta: {errors.sinRespuesta}</li>}
-          </ul>
-        </div>
-      )}
+      {loading ? (
+        <TableSkeleton rows={5} />
+      ) : error ? (
+        <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{error}</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <StatCard label="Respuestas" value={respuestas.total || 0} tone="brand" />
+            <StatCard label="Con trámite encontrado" value={respuestas.encontradas || 0} tone="ok" />
+            <StatCard
+              label="Sin respuesta"
+              value={respuestas.sinRespuesta ?? 0}
+              tone="warn"
+              hint={respuestas.sinRespuesta == null ? "Fuera de alcance de sector" : undefined}
+            />
+            <StatCard
+              label="Satisfacción"
+              value={satisfaccion ?? 0}
+              tone="info"
+              hint={satisfaccion != null ? `${satisfaccion} %` : "Sin datos"}
+            />
+          </div>
 
-      <section aria-label="Resumen de actividad" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Metric label="Trámites registrados" value={loading ? "—" : errors.tramites ? "—" : tramites.length} hint="Datos del catálogo administrativo" />
-        <Metric label="Consultas contabilizadas" value={loading ? "—" : errors.porTramite ? "—" : totalConsultas} hint="Suma de las consultas agrupadas por trámite" />
-        <Metric label="Consultas sin respuesta" value={loading ? "—" : errors.sinRespuesta ? "—" : sinRespuestaData.length} hint="Registros devueltos (máximo 50)" />
-      </section>
-
-      <section className="mt-8 overflow-hidden rounded-2xl border border-line bg-paper">
-        <div className="border-b border-line px-5 py-4 md:px-6">
-          <h2 className="m-0 text-lg font-bold text-ink">Trámites más consultados</h2>
-          <p className="mt-1 mb-0 text-sm text-muted">Ordenados por la cantidad de consultas registradas.</p>
-        </div>
-        {loading ? (
-          <SectionMessage>Cargando métricas…</SectionMessage>
-        ) : errors.porTramite ? (
-          <SectionMessage>No se pudo obtener el ranking. Revisá el mensaje de error e intentá actualizar los datos.</SectionMessage>
-        ) : ranking.length === 0 ? (
-          <SectionMessage>Todavía no hay consultas registradas para generar este informe.</SectionMessage>
-        ) : (
-          <ol className="m-0 list-none space-y-5 p-5 md:p-6">
-            {ranking.slice(0, 10).map((item, index) => (
-              <li key={`${item.id}-${index}`} className="flex min-w-0 items-center gap-3">
-                <span className="w-5 shrink-0 text-xs font-semibold text-muted">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="mb-2 flex items-baseline justify-between gap-3">
-                    <span className="truncate text-sm font-medium text-ink">{item.nombre}</span>
-                    <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{item.cantidad}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-mist" role="presentation">
-                    <div className="h-full rounded-full bg-brand-deep" style={{ width: `${Math.max(2, (item.cantidad / maxConsultas) * 100)}%` }} />
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+            <PanelCard title="Consultas por trámite" description="Trámites más consultados en el período seleccionado.">
+              {porTramite.length === 0 ? (
+                <p className="text-xs text-muted m-0">No hay consultas con trámite en este período.</p>
+              ) : (
+                <div className="space-y-3">
+                  {porTramite.slice(0, 8).map((fila) => (
+                    <BarRow
+                      key={fila.tramiteId}
+                      label={fila.nombre || "Sin nombre"}
+                      value={fila.cantidad}
+                      max={maxConsultas}
+                    />
+                  ))}
                 </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+              )}
+            </PanelCard>
 
-      <section className="mt-8 overflow-hidden rounded-2xl border border-line bg-paper">
-        <div className="border-b border-line px-5 py-4 md:px-6">
-          <h2 className="m-0 text-lg font-bold text-ink">Consultas sin respuesta</h2>
-          <p className="mt-1 mb-0 text-sm text-muted">Últimos registros que el sistema identificó como no resueltos (hasta 50).</p>
-        </div>
-        {loading ? (
-          <SectionMessage>Cargando consultas…</SectionMessage>
-        ) : errors.sinRespuesta ? (
-          <SectionMessage>No se pudieron cargar las consultas sin respuesta. Podés volver a intentarlo con “Actualizar datos”.</SectionMessage>
-        ) : sinRespuestaData.length === 0 ? (
-          <SectionMessage>No hay consultas sin respuesta registradas.</SectionMessage>
-        ) : (
-          <ul className="m-0 list-none divide-y divide-line p-0">
-            {sinRespuestaData.slice(0, 20).map((item) => (
-              <li key={item.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-start sm:justify-between md:px-6">
-                <p className="m-0 min-w-0 whitespace-pre-wrap break-words text-sm text-ink">{item.textoConsulta || "Consulta sin texto disponible"}</p>
-                <time className="shrink-0 text-xs text-muted" dateTime={item.fecha && !Number.isNaN(Date.parse(item.fecha)) ? item.fecha : undefined}>
-                  {item.fecha && !Number.isNaN(Date.parse(item.fecha))
-                    ? new Date(item.fecha).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })
-                    : "Fecha no disponible"}
-                </time>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            <PanelCard title="Motivos de calificación negativa" description="Qué explican los ciudadanos cuando una respuesta no les sirvió.">
+              {motivos.length === 0 ? (
+                <p className="text-xs text-muted m-0">No hay motivos registrados.</p>
+              ) : (
+                <div className="space-y-3">
+                  {motivos.slice(0, 6).map((fila) => (
+                    <BarRow key={fila.motivo} label={fila.motivo} value={fila.cantidad} max={maxMotivo} />
+                  ))}
+                </div>
+              )}
+            </PanelCard>
+          </div>
 
-      <div className="mt-8">
-        <Link to="/admin" className="text-sm font-semibold text-brand-deep no-underline hover:underline">
-          ← Volver al panel
-        </Link>
-      </div>
+          <PanelCard title="Detalle por trámite" description="Volumen de consultas y porcentaje de respuestas útiles." className="mb-6">
+            {porTramite.length === 0 ? (
+              <EmptyState title="Sin datos" description="No hay trámites con consultas en este período." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[520px]">
+                  <thead>
+                    <tr className="bg-mist/60 text-[10px] font-bold uppercase tracking-widest text-muted">
+                      <th className="px-4 py-3">Trámite</th>
+                      <th className="px-4 py-3">Sector</th>
+                      <th className="px-4 py-3">Consultas</th>
+                      <th className="px-4 py-3">Satisfacción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {porTramite.map((fila) => (
+                      <tr key={fila.tramiteId} className="hover:bg-mist/40 transition-colors">
+                        <td className="px-4 py-3 text-xs font-medium text-ink">{fila.nombre || "Sin nombre"}</td>
+                        <td className="px-4 py-3 text-xs text-muted">{fila.sector?.nombre || "—"}</td>
+                        <td className="px-4 py-3 text-xs text-muted">{fila.cantidad}</td>
+                        <td className="px-4 py-3">
+                          <Badge tone={fila.satisfaccion >= 70 ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}>
+                            {fila.satisfaccion != null ? `${fila.satisfaccion} %` : "Sin datos"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PanelCard>
+
+          <PanelCard title="Consultas sin respuesta" description="Preguntas que el asistente no pudo vincular con un trámite.">
+            {sinRespuesta.length === 0 ? (
+              <EmptyState title="Todo respondido" description="No hay consultas sin respuesta en este período." />
+            ) : (
+              <ul className="m-0 p-0 list-none divide-y divide-line">
+                {sinRespuesta.slice(0, 20).map((consulta) => (
+                  <li key={consulta.id} className="py-3 flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-xs text-ink m-0">{truncar(consulta.textoConsulta)}</p>
+                      <p className="text-[10px] text-faint m-0 mt-1">
+                        {consulta.tramiteId
+                          ? nombresTramites.get(consulta.tramiteId) || `Trámite #${consulta.tramiteId}`
+                          : "Sin trámite asociado"}
+                      </p>
+                    </div>
+                    <time className="text-[10px] text-muted shrink-0" dateTime={consulta.fecha}>
+                      {formatDate(consulta.fecha)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelCard>
+        </>
+      )}
     </div>
   );
 }

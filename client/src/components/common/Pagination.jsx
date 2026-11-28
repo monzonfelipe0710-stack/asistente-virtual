@@ -54,8 +54,9 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
 // eslint-disable-next-line react-refresh/only-export-components
 export function usePagination(items, pageSize = 5) {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(items.length / pageSize);
-  const paginatedItems = items.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(Math.ceil(items.length / pageSize), 1);
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  return { page, totalPages, paginatedItems, setPage };
+  return { page: safePage, totalPages, paginatedItems, setPage };
 }

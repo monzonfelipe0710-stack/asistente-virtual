@@ -40,7 +40,12 @@
   background:
     radial-gradient(ellipse 80% 60% at 30% 45%, rgba(47, 107, 255, 0.08), transparent 55%),
     radial-gradient(ellipse 60% 50% at 70% 60%, rgba(47, 107, 255, 0.05), transparent 50%);
-  animation: hero-fallback-drift 12s ease-in-out infinite alternate;
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .home-fallback-drift {
+    animation: hero-fallback-drift 12s ease-in-out infinite alternate;
+  }
 }
 
 .dark .home-fallback-drift {
@@ -1445,9 +1450,8 @@ section[id] {
   z-index: -1;
   inset: 12% 8% -5%;
   border-radius: 50%;
-  background: rgba(47, 107, 255, 0.16);
-  filter: blur(65px);
-  opacity: 0.45;
+  background: radial-gradient(ellipse at center, rgba(47, 107, 255, 0.18), transparent 70%);
+  opacity: 0.55;
   pointer-events: none;
 }
 

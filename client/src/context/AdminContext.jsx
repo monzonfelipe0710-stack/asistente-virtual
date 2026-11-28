@@ -1,64 +1,78 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import { useAuth } from "./AuthContext";
 
 const AdminContext = createContext(null);
 
-// Roles del backend. El CIUDADANO no tiene acceso al panel interno.
 // eslint-disable-next-line react-refresh/only-export-components
 export const ROLES = ["SUPERUSUARIO", "ADMINISTRADOR", "CIUDADANO"];
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const PERMISSION_LABELS = {
-  dashboard: { label: "Ver panel general", desc: "Resumen de la actividad del sistema." },
-  tramites: { label: "Gestionar trámites", desc: "Crear, editar, publicar y despublicar tus trámites, y cargar sus documentos." },
-  solicitudes: { label: "Gestionar solicitudes", desc: "Aprobar, rechazar, suspender y reactivar cuentas." },
-  usuarios: { label: "Gestionar usuarios", desc: "Listar, suspender y reactivar empleados." },
-  sectores: { label: "Gestionar sectores", desc: "Crear y editar el organigrama (ministerios, subsecretarías, departamentos)." },
-  reportes: { label: "Métricas y reportes", desc: "Consultas por trámite y consultas sin respuesta." },
-  mesa_entrada: { label: "Mesa de Entradas", desc: "Ingreso y seguimiento de trámites y expedientes." },
-  conocimiento: { label: "Gestionar conocimiento", desc: "Editar la base de respuestas del chatbot." },
-  siged: { label: "Integración SIGED", desc: "Consultar y sincronizar expedientes." },
-  configuracion: { label: "Configuración del sistema", desc: "Ajustes del chatbot y del panel." },
+export const PERMISSIONS = {
+  dashboard: {
+    key: "dashboard",
+    label: "Panel",
+    desc: "Ver el resumen general del sistema.",
+  },
+  solicitudes: {
+    key: "solicitudes",
+    label: "Solicitudes",
+    desc: "Revisar los trámites propuestos y publicarlos.",
+  },
+  tramites: {
+    key: "tramites",
+    label: "Trámites",
+    desc: "Crear, editar y eliminar trámites.",
+  },
+  usuarios: {
+    key: "usuarios",
+    label: "Usuarios",
+    desc: "Gestionar las cuentas del sistema.",
+  },
+  documentos: {
+    key: "documentos",
+    label: "Documentos",
+    desc: "Subir y quitar los archivos de cada trámite.",
+  },
+  calificaciones: {
+    key: "calificaciones",
+    label: "Calificaciones",
+    desc: "Analizar las opiniones sobre las respuestas.",
+  },
+  reportes: {
+    key: "reportes",
+    label: "Reportes",
+    desc: "Exportar métricas de consultas.",
+  },
 };
 
-// Permisos según el contrato real del backend:
-// - SUPERUSUARIO: usuarios, sectores y métricas. NO puede crear/editar trámites (403).
-// - ADMINISTRADOR: sus propios trámites (con requisitos, mesas y documentos).
-const PERMISSIONS = {
+export const PERMISSION_LABELS = PERMISSIONS;
+
+const ROLE_PERMISSIONS = {
   SUPERUSUARIO: [
     "dashboard",
     "solicitudes",
     "usuarios",
-    "sectores",
+    "calificaciones",
     "reportes",
-    "mesa_entrada",
-    "conocimiento",
-    "siged",
-    "configuracion",
   ],
-  ADMINISTRADOR: ["dashboard", "tramites", "mesa_entrada"],
+  ADMINISTRADOR: [
+    "dashboard",
+    "tramites",
+    "documentos",
+    "calificaciones",
+    "reportes",
+  ],
   CIUDADANO: [],
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
-export function permissionsForRole(role) {
-  return (PERMISSIONS[role] || []).map((key) => ({
-    key,
-    ...(PERMISSION_LABELS[key] || { label: key, desc: "" }),
-  }));
+function normalizeRole(role) {
+  return String(role || "").trim().toUpperCase();
 }
 
-export function AdminProvider({ children }) {
-  // El rol sale siempre del usuario logueado (sin selector manual).
-  const { userRole } = useAuth();
-  const role = ROLES.includes(userRole) ? userRole : "CIUDADANO";
-
-  const can = (perm) => (PERMISSIONS[role] || []).includes(perm);
-  return (
-    <AdminContext.Provider value={{ role, can }}>
-      {children}
-    </AdminContext.Provider>
-  );
+// eslint-disable-next-line react-refresh/only-export-components
+export function permissionsForRole(role) {
+  const keys = ROLE_PERMISSIONS[normalizeRole(role)] || [];
+  return keys.map((key) => PERMISSIONS[key] || { key, label: key, desc: "" });
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -66,4 +80,53 @@ export function useAdmin() {
   const ctx = useContext(AdminContext);
   if (!ctx) throw new Error("useAdmin debe usarse dentro de AdminProvider");
   return ctx;
+}
+
+export function AdminProvider({ children }) {
+  const { user, userRole } = useAuth();
+  const normalizedRole = normalizeRole(userRole);
+  const role = ROLES.includes(normalizedRole) ? normalizedRole : "CIUDADANO";
+
+  const permissions = useMemo(
+    () => permissionsForRole(role),
+    [role]
+  );
+
+  const permissionKeys = useMemo(
+    () => permissions.map((permission) => permission.key),
+    [permissions]
+  );
+
+  const hasPermission = useCallback(
+    (permission) => permissionKeys.includes(permission),
+    [permissionKeys]
+  );
+
+  const can = useCallback(
+    (permission) => hasPermission(permission),
+    [hasPermission]
+  );
+
+  const isSuperUser = role === "SUPERUSUARIO";
+  const isAdminUser = role === "ADMINISTRADOR";
+  const isAdmin = isSuperUser || isAdminUser;
+
+  const value = useMemo(
+    () => ({
+      user,
+      userRole,
+      role,
+      can,
+      permissions,
+      permissionKeys,
+      hasPermission,
+      isSuperUser,
+      isAdminUser,
+      isAdmin,
+      canAccessAdmin: Boolean(user) && isAdmin,
+    }),
+    [user, userRole, role, can, permissions, permissionKeys, hasPermission, isSuperUser, isAdminUser, isAdmin]
+  );
+
+  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 }

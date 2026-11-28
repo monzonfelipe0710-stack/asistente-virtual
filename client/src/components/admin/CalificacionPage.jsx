@@ -1,60 +1,218 @@
-function Metric({ label, value, hint }) {
-  return (
-    <div className="rounded-xl border border-line bg-paper p-5 md:p-6">
-      <p className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-      <p className="mt-3 mb-0 text-3xl font-extrabold tracking-tight text-ink tabular-nums">{value}</p>
-      <p className="mt-2 mb-0 text-xs text-muted">{hint}</p>
-    </div>
-  );
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { listarCalificaciones } from "../../services/consultas";
+import { useTramites } from "../../hooks/useTramites";
+import { useToast } from "../common/Toast";
+import Pagination from "../common/Pagination";
+import { TableSkeleton } from "./Skeleton";
+import {
+  Badge,
+  BarRow,
+  EmptyState,
+  PageHeader,
+  PanelCard,
+  StatCard,
+} from "./ui";
+import { formatDate } from "../../utils/date";
+import { downloadCsv } from "../../lib/adminCsv";
+import { apiErrorMessage } from "../../lib/api";
+
+const LIMITE = 10;
+
+function truncar(texto, max = 160) {
+  const valor = String(texto || "");
+  return valor.length > max ? `${valor.slice(0, max)}…` : valor;
 }
 
 export default function CalificacionPage() {
-  return (
-    <div className="max-w-6xl">
-      <header className="border-b border-line/70 pb-8">
-        <p className="m-0 text-[11px] font-bold uppercase tracking-[0.22em] text-muted">[ Administración · Calidad ]</p>
-        <h1 className="mt-4 mb-0 text-3xl font-extrabold tracking-tight text-ink md:text-4xl">Calificación</h1>
-        <p className="mt-4 mb-0 max-w-2xl text-base leading-relaxed text-muted">
-          Seguimiento de las valoraciones de la ciudadanía para saber si las respuestas del asistente fueron útiles y detectar oportunidades de mejora.
-        </p>
-      </header>
+  const addToast = useToast();
+  const { tramites } = useTramites();
+  const [filtros, setFiltros] = useState({ desde: "", hasta: "", tramiteId: "" });
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-      <section className="mt-8 rounded-2xl border border-line bg-paper p-5 md:p-7">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="m-0 text-lg font-bold text-ink">Valoraciones de las respuestas</h2>
-            <p className="mt-1 mb-0 text-sm text-muted">Los indicadores se habilitarán cuando el sistema registre y exponga valoraciones reales.</p>
-          </div>
+  const nombresTramites = useMemo(() => {
+    const mapa = new Map();
+    for (const tramite of tramites) mapa.set(tramite.id, tramite.nombre);
+    return mapa;
+  }, [tramites]);
+
+  const cargar = useCallback(async () => {
+    try {
+      const respuesta = await listarCalificaciones({
+        ...filtros,
+        tramiteId: filtros.tramiteId || undefined,
+        page,
+        limit: LIMITE,
+      });
+      setData(respuesta);
+      setError("");
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [filtros, page]);
+
+  useEffect(() => {
+    Promise.resolve().then(cargar);
+  }, [cargar]);
+
+  function cambiarFiltro(clave, valor) {
+    setLoading(true);
+    setFiltros((prev) => ({ ...prev, [clave]: valor }));
+    setPage(1);
+  }
+
+  function limpiar() {
+    setLoading(true);
+    setFiltros({ desde: "", hasta: "", tramiteId: "" });
+    setPage(1);
+  }
+
+  function exportar() {
+    const items = data?.items || [];
+    downloadCsv(
+      "calificaciones.csv",
+      ["Fecha", "Trámite", "Calificación", "Motivo", "Consulta"],
+      items.map((item) => [
+        formatDate(item.fecha),
+        nombresTramites.get(item.tramiteId) || "Sin trámite",
+        item.calificacion === 1 ? "Útil" : "No útil",
+        item.motivoCalificacion || "",
+        item.textoConsulta || "",
+      ])
+    );
+    addToast("Calificaciones exportadas.", "success");
+  }
+
+  const resumen = data?.resumen || {};
+  const motivos = resumen.porMotivo || [];
+  const topicos = resumen.porTopico || [];
+  const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
+  const maxTopico = Math.max(1, ...topicos.map((item) => item.cantidad || 0));
+  const totalPages = Math.max(Math.ceil((data?.total || 0) / LIMITE), 1);
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Calificaciones"
+        description="Analizá cómo evalúan los ciudadanos las respuestas del asistente y detectá dónde hay que mejorar."
+      >
+        <button type="button" onClick={exportar} className="btn-ghost text-xs" disabled={!data?.items?.length}>
+          Exportar CSV
+        </button>
+      </PageHeader>
+
+      <div className="card card-border p-4 mb-6 flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="calif-desde" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Desde</label>
+          <input id="calif-desde" type="date" value={filtros.desde} onChange={(e) => cambiarFiltro("desde", e.target.value)} className="input-field text-sm" />
         </div>
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Metric label="Valoraciones recibidas" value="—" hint="Dato aún no disponible" />
-          <Metric label="Respuestas útiles" value="—" hint="Requiere registro de votos positivos" />
-          <Metric label="Respuestas no útiles" value="—" hint="Requiere registro de votos negativos" />
+        <div>
+          <label htmlFor="calif-hasta" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Hasta</label>
+          <input id="calif-hasta" type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} className="input-field text-sm" />
         </div>
-        <div className="mt-6 rounded-xl border border-line bg-mist/40 p-5 md:p-6">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper text-brand-deep" aria-hidden="true">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 9v3m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z" /></svg>
-            </span>
-            <div>
-              <h3 className="m-0 text-sm font-bold text-ink">La recepción de calificaciones todavía no está conectada</h3>
-              <p className="mt-2 mb-0 text-sm leading-relaxed text-muted">
-                En el frontend actual no existe un servicio para guardar votos ni consultar valoraciones. Por eso los indicadores se muestran como no disponibles y no como cero. Para recibir opiniones reales, el chat debe enviar la valoración y el sistema debe ofrecer un servicio para almacenarla y consultarla.
-              </p>
+        <div className="min-w-48 flex-1">
+          <label htmlFor="calif-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
+          <select id="calif-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
+            <option value="">Todos los trámites</option>
+            {tramites.map((tramite) => (
+              <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
+            ))}
+          </select>
+        </div>
+        <button type="button" onClick={limpiar} className="btn-ghost text-xs">Limpiar</button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Calificaciones" value={resumen.total || 0} tone="brand" />
+        <StatCard label="Útiles" value={resumen.utiles || 0} tone="ok" />
+        <StatCard label="No útiles" value={resumen.noUtiles || 0} tone="bad" />
+        <StatCard
+          label="Satisfacción"
+          value={resumen.satisfaccion ?? 0}
+          tone="info"
+          hint={resumen.satisfaccion != null ? `${resumen.satisfaccion} %` : "Sin datos"}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+        <PanelCard title="Motivos de las respuestas no útiles" description="Los argumentos más repetidos al calificar en contra.">
+          {motivos.length === 0 ? (
+            <p className="text-xs text-muted m-0">No hay motivos registrados en el período.</p>
+          ) : (
+            <div className="space-y-3">
+              {motivos.slice(0, 6).map((item) => (
+                <BarRow key={item.motivo} label={item.motivo} value={item.cantidad} max={maxMotivo} />
+              ))}
             </div>
-          </div>
-        </div>
-        <div className="mt-6 rounded-xl border border-line">
-          <div className="border-b border-line px-5 py-4">
-            <h3 className="m-0 text-base font-bold text-ink">Comentarios de la ciudadanía</h3>
-            <p className="mt-1 mb-0 text-sm text-muted">Las opiniones aparecerán aquí cuando exista una fuente de datos conectada.</p>
-          </div>
-          <div className="px-5 py-10 text-center">
-            <p className="m-0 text-sm font-semibold text-ink">Todavía no hay datos para mostrar</p>
-            <p className="mt-2 mb-0 text-sm text-muted">No se generaron valoraciones de ejemplo.</p>
-          </div>
-        </div>
-      </section>
+          )}
+        </PanelCard>
+        <PanelCard title="Temas detectados" description="Clasificación automática de las consultas calificadas.">
+          {topicos.length === 0 ? (
+            <p className="text-xs text-muted m-0">No hay temas registrados en el período.</p>
+          ) : (
+            <div className="space-y-3">
+              {topicos.slice(0, 6).map((item) => (
+                <BarRow key={item.topico} label={item.topico} value={item.cantidad} max={maxTopico} />
+              ))}
+            </div>
+          )}
+        </PanelCard>
+      </div>
+
+      <div className="card card-border overflow-hidden">
+        {loading ? (
+          <TableSkeleton rows={6} />
+        ) : error ? (
+          <div className="px-5 py-4 text-sm text-bad">{error}</div>
+        ) : !data?.items?.length ? (
+          <EmptyState title="Sin calificaciones" description="Todavía no hay opiniones con estos filtros." />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[760px]">
+                <thead>
+                  <tr className="bg-mist/60 text-[10px] font-bold uppercase tracking-widest text-muted">
+                    <th className="px-5 py-3">Fecha</th>
+                    <th className="px-5 py-3">Trámite</th>
+                    <th className="px-5 py-3">Consulta</th>
+                    <th className="px-5 py-3">Calificación</th>
+                    <th className="px-5 py-3">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {data.items.map((item) => (
+                    <tr key={item.id} className="hover:bg-mist/40 transition-colors align-top">
+                      <td className="px-5 py-3.5 text-xs text-muted whitespace-nowrap">{formatDate(item.fecha)}</td>
+                      <td className="px-5 py-3.5 text-xs text-ink">{nombresTramites.get(item.tramiteId) || "—"}</td>
+                      <td className="px-5 py-3.5 text-xs text-muted max-w-xs" title={item.textoConsulta}>
+                        {truncar(item.textoConsulta)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <Badge tone={item.calificacion === 1 ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad"}>
+                          {item.calificacion === 1 ? "Útil" : "No útil"}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-muted">{item.motivoCalificacion || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={(nuevaPagina) => {
+                setLoading(true);
+                setPage(nuevaPagina);
+              }}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }

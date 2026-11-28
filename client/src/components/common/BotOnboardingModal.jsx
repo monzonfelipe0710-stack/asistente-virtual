@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import {
+  TUTORIAL_STORAGE_KEY_PREFIX,
+  TUTORIAL_TRIGGER_KEY_PREFIX,
+  TUTORIAL_STEP_KEY_PREFIX,
+} from "../../lib/onboarding";
 import ChatBotAvatar from "../ChatBotAvatar";
-
-const STORAGE_KEY_PREFIX = "chatap_tutorial_completed_";
-const TRIGGER_KEY_PREFIX = "chatap_tutorial_trigger_";
-const TUTORIAL_STEP_KEY = "chatap_tutorial_last_step_";
 
 const STEPS = [
   {
@@ -80,39 +81,6 @@ const STEPS = [
   },
 ];
 
-// eslint-disable-next-line react-refresh/only-export-components
-export function triggerOnboardingForUser(userId) {
-  const actor = userId || "guest";
-  try {
-    localStorage.setItem(`${TRIGGER_KEY_PREFIX}${actor}`, "true");
-    window.dispatchEvent(new CustomEvent("chatap-trigger-onboarding"));
-  } catch {
-    /* noop */
-  }
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function forceOpenTutorial() {
-  try {
-    window.dispatchEvent(new CustomEvent("chatap-force-open-tutorial"));
-  } catch {
-    /* noop */
-  }
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function resetTutorialForUser(userId) {
-  const actor = userId || "guest";
-  try {
-    localStorage.removeItem(`${STORAGE_KEY_PREFIX}${actor}`);
-    localStorage.removeItem(`${TRIGGER_KEY_PREFIX}${actor}`);
-    localStorage.removeItem(`${TUTORIAL_STEP_KEY}${actor}`);
-    window.dispatchEvent(new CustomEvent("chatap-force-open-tutorial"));
-  } catch {
-    /* noop */
-  }
-}
-
 export default function BotOnboardingModal() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -136,8 +104,8 @@ export default function BotOnboardingModal() {
     let isCompleted = false;
     let isTriggered = false;
     try {
-      isCompleted = localStorage.getItem(`${STORAGE_KEY_PREFIX}${tutorialActorKey}`) === "true";
-      isTriggered = localStorage.getItem(`${TRIGGER_KEY_PREFIX}${tutorialActorKey}`) === "true";
+      isCompleted = localStorage.getItem(`${TUTORIAL_STORAGE_KEY_PREFIX}${tutorialActorKey}`) === "true";
+      isTriggered = localStorage.getItem(`${TUTORIAL_TRIGGER_KEY_PREFIX}${tutorialActorKey}`) === "true";
     } catch {
       // El tutorial sigue siendo utilizable si el navegador bloquea storage.
     }
@@ -155,9 +123,9 @@ export default function BotOnboardingModal() {
 
   const forceOpen = useCallback(() => {
     try {
-      localStorage.removeItem(`${STORAGE_KEY_PREFIX}${tutorialActorKey}`);
-      localStorage.removeItem(`${TRIGGER_KEY_PREFIX}${tutorialActorKey}`);
-      localStorage.removeItem(`${TUTORIAL_STEP_KEY}${tutorialActorKey}`);
+      localStorage.removeItem(`${TUTORIAL_STORAGE_KEY_PREFIX}${tutorialActorKey}`);
+      localStorage.removeItem(`${TUTORIAL_TRIGGER_KEY_PREFIX}${tutorialActorKey}`);
+      localStorage.removeItem(`${TUTORIAL_STEP_KEY_PREFIX}${tutorialActorKey}`);
     } catch {
       // Storage no disponible
     }
@@ -197,9 +165,9 @@ export default function BotOnboardingModal() {
     window.dispatchEvent(new CustomEvent("chatap-close-history-for-tutorial"));
     window.dispatchEvent(new CustomEvent("chatap-close-accessibility-for-tutorial"));
     try {
-      localStorage.setItem(`${STORAGE_KEY_PREFIX}${tutorialActorKey}`, "true");
-      localStorage.removeItem(`${TRIGGER_KEY_PREFIX}${tutorialActorKey}`);
-      localStorage.removeItem(`${TUTORIAL_STEP_KEY}${tutorialActorKey}`);
+      localStorage.setItem(`${TUTORIAL_STORAGE_KEY_PREFIX}${tutorialActorKey}`, "true");
+      localStorage.removeItem(`${TUTORIAL_TRIGGER_KEY_PREFIX}${tutorialActorKey}`);
+      localStorage.removeItem(`${TUTORIAL_STEP_KEY_PREFIX}${tutorialActorKey}`);
     } catch {
       // El tutorial se puede cerrar aunque el almacenamiento esté bloqueado.
     }

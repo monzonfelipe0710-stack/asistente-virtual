@@ -1,18 +1,15 @@
 import { api } from "../lib/api";
 
-/** GET /api/consultas/mias — historial propio de consultas y respuestas. */
 export async function misConsultas() {
   const { data } = await api.get("/api/consultas/mias");
   return data;
 }
 
-/** GET /api/consultas/resumen — métricas personales del ciudadano. */
 export async function resumenConsultas() {
   const { data } = await api.get("/api/consultas/resumen");
   return data;
 }
 
-/** PATCH /api/consultas/:id/calificar — calificación propia de la respuesta. */
 export async function calificarConsulta(id, calificacion, { publico = false, motivo = "" } = {}) {
   const endpoint = publico
     ? `/api/consultas/${id}/calificar-publica`
@@ -21,8 +18,29 @@ export async function calificarConsulta(id, calificacion, { publico = false, mot
   return data;
 }
 
-/** DELETE /api/consultas/:id — elimina una consulta propia del historial. */
 export async function eliminarConsulta(id) {
   const { data } = await api.delete(`/api/consultas/${id}`);
+  return data;
+}
+
+function buildParams(filtros = {}) {
+  const params = { page: filtros.page || 1, limit: filtros.limit || 20 };
+  if (filtros.desde) params.desde = filtros.desde;
+  if (filtros.hasta) params.hasta = filtros.hasta;
+  if (filtros.tramiteId) params.tramiteId = filtros.tramiteId;
+  return params;
+}
+
+export async function listarCalificaciones(filtros = {}) {
+  const { data } = await api.get("/api/consultas/calificaciones", {
+    params: buildParams(filtros),
+  });
+  return data;
+}
+
+export async function resumenCalificaciones(filtros = {}) {
+  const { data } = await api.get("/api/metricas/calificaciones", {
+    params: buildParams(filtros),
+  });
   return data;
 }

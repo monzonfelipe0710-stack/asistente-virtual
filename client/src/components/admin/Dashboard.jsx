@@ -1,359 +1,214 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
-import { apiErrorMessage } from "../../lib/api";
-import { listar as listarTramites } from "../../services/tramites";
-import { porTramite, sinRespuesta } from "../../services/metricas";
-import { listar as listarUsuarios } from "../../services/usuarios";
-import { Kicker, DisplayTitle, Lead } from "../common/editorial";
-import { formatDate } from "../../utils/date";
-import PendingBackend from "./PendingBackend";
+import { useAdmin } from "../../context/AdminContext";
+import { useMetricas } from "../../hooks/useMetricas";
+import { useTramites } from "../../hooks/useTramites";
+import { useCuentas } from "../../hooks/useCuentas";
+import { StatsSkeleton } from "./Skeleton";
+import {
+  Badge,
+  BarRow,
+  EmptyState,
+  PageHeader,
+  PanelCard,
+  StatCard,
+} from "./ui";
 
-function Metric({ label, value, hint }) {
+const COLORES = ["#2F6BFF", "#18bc42", "#efc21e", "#d82f2f", "#6157bd", "#7E8BA7"];
+
+function Donut({ datos, total }) {
+  if (!total || datos.length === 0) {
+    return (
+      <div className="grid place-items-center">
+        <div className="w-32 h-32 rounded-full bg-mist grid place-items-center">
+          <div className="w-20 h-20 rounded-full bg-paper" />
+        </div>
+        <p className="text-[11px] text-muted m-0 mt-3">Sin motivos registrados</p>
+      </div>
+    );
+  }
+
+  let acumulado = 0;
+  const segmentos = datos.map((item, index) => {
+    const inicio = acumulado;
+    acumulado += (item.cantidad / total) * 100;
+    return `${COLORES[index % COLORES.length]} ${inicio}% ${acumulado}%`;
+  });
+
   return (
-    <div className="bg-paper p-6 md:p-8">
-      <p className="m-0 text-[11px] font-bold uppercase tracking-[0.22em] text-muted">{label}</p>
-      <p className="mt-4 m-0 text-4xl md:text-5xl font-extrabold tracking-tighter text-ink">
-        {value}
-      </p>
-      {hint ? <p className="mt-2 m-0 text-sm text-faint">{hint}</p> : null}
-      <div className="mt-6 h-[3px] w-10 bg-brand-deep" aria-hidden="true" />
+    <div className="grid place-items-center">
+      <div
+        className="w-32 h-32 rounded-full grid place-items-center"
+        style={{ background: `conic-gradient(${segmentos.join(", ")})` }}
+        role="img"
+        aria-label="Distribución de motivos de calificaciones negativas"
+      >
+        <div className="w-20 h-20 rounded-full bg-paper grid place-items-center">
+          <span className="text-xl font-bold text-ink leading-none">{total}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-3">
+        {datos.map((item, index) => (
+          <span key={item.motivo} className="inline-flex items-center gap-1.5 text-[10px] text-muted">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORES[index % COLORES.length] }} />
+            {item.motivo}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
-function SectionEmpty({ children }) {
-  return <p className="px-8 py-10 m-0 text-sm text-faint">{children}</p>;
-}
-
 export default function Dashboard() {
-  const { user, userRole } = useAuth();
-  const userId = user?.id;
-  const esSuper = userRole === "SUPERUSUARIO";
-  const firstName = (user?.name || "").split(" ")[0] || "Admin";
+  const { can, isSuperUser } = useAdmin();
+  const { metricas, loading: cargandoMetricas, error: errorMetricas } = useMetricas();
+  const { tramites, loading: cargandoTramites } = useTramites();
+  const { cuentas } = useCuentas(isSuperUser);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [tramites, setTramites] = useState([]);
-  const [porTramiteData, setPorTramiteData] = useState([]);
-  const [sinRespuestaData, setSinRespuestaData] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
-  const [metricasPendientes, setMetricasPendientes] = useState(false);
-  const [usuariosNoDisponibles, setUsuariosNoDisponibles] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadDashboard() {
-      setLoading(true);
-      setError("");
-      setMetricasPendientes(false);
-      setUsuariosNoDisponibles(false);
-      setTramites([]);
-      setPorTramiteData([]);
-      setSinRespuestaData([]);
-      setUsuarios([]);
-
-      const requests = await Promise.allSettled([
-        listarTramites(),
-        ...(esSuper ? [porTramite(), sinRespuesta(), listarUsuarios()] : []),
-      ]);
-      if (!active) return;
-
-      const tramitesResult = requests[0];
-      if (tramitesResult.status === "fulfilled" && Array.isArray(tramitesResult.value)) {
-        setTramites(tramitesResult.value);
-      } else {
-        setError(
-          tramitesResult.status === "rejected"
-            ? apiErrorMessage(tramitesResult.reason, "No se pudieron cargar los trámites.")
-            : "El servidor devolvió un formato inesperado al consultar los trámites."
-        );
-      }
-
-      if (esSuper) {
-        const [porT, sinResp, us] = requests.slice(1);
-        const validPorT = porT.status === "fulfilled" && Array.isArray(porT.value);
-        const validSinResp = sinResp.status === "fulfilled" && Array.isArray(sinResp.value);
-        const validUsers = us.status === "fulfilled" && Array.isArray(us.value);
-
-        if (validPorT) setPorTramiteData(porT.value);
-        if (validSinResp) setSinRespuestaData(sinResp.value);
-        if (validUsers) setUsuarios(us.value);
-
-        setMetricasPendientes(!validPorT || !validSinResp);
-        setUsuariosNoDisponibles(!validUsers);
-      }
-
-      setLoading(false);
-    }
-
-    loadDashboard();
-    return () => {
-      active = false;
-    };
-  }, [esSuper, refreshKey]);
-
-  const publicados = useMemo(() => tramites.filter((t) => t.publicado).length, [tramites]);
-  const misTramites = useMemo(
-    () => tramites.filter((t) => t.encargado?.id === userId),
-    [tramites, userId]
-  );
-
-  const totalConsultas = useMemo(
-    () => porTramiteData.reduce((acc, r) => acc + (r._count?._all || 0), 0),
-    [porTramiteData]
-  );
-
-  const usuariosAprobados = useMemo(
-    () => usuarios.filter((u) => u.estado === "APROBADO").length,
-    [usuarios]
-  );
-  const usuariosPendientes = useMemo(
-    () => usuarios.filter((u) => u.estado === "PENDIENTE").length,
-    [usuarios]
-  );
-
-  const topConsultados = useMemo(() => {
-    const nombrePorId = new Map(tramites.map((t) => [t.id, t.nombre]));
-    return [...porTramiteData]
-      .map((r) => ({
-        tramiteId: r.tramiteId,
-        nombre: r.tramiteId != null ? nombrePorId.get(r.tramiteId) : null,
-        count: r._count?._all || 0,
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 6);
-  }, [porTramiteData, tramites]);
-
-  const maxConsulta = topConsultados[0]?.count || 1;
-
-  const recientes = useMemo(
+  const respuestas = metricas.resumen?.respuestas || {};
+  const satisfaccion = metricas.calificaciones?.satisfaccion;
+  const motivos = metricas.calificaciones?.porMotivo || [];
+  const totalMotivos = metricas.calificaciones?.noUtiles || 0;
+  const porTramite = metricas.porTramite || [];
+  const ranking = useMemo(
     () =>
-      [...tramites]
-        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+      [...(metricas.calificaciones?.porTramite || [])]
+        .filter((item) => item.satisfaccion != null)
+        .sort((a, b) => b.satisfaccion - a.satisfaccion)
         .slice(0, 5),
-    [tramites]
+    [metricas.calificaciones]
   );
+  const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
 
-  const sinRespuestaRecientes = useMemo(() => sinRespuestaData.slice(0, 6), [sinRespuestaData]);
+  const accesos = [
+    can("solicitudes") && {
+      to: "/admin/solicitudes",
+      label: "Revisar solicitudes",
+      desc: "Publicá los trámites propuestos.",
+      count: tramites.filter((item) => !item.publicado).length,
+    },
+    can("tramites") && {
+      to: "/admin/tramites",
+      label: "Gestionar trámites",
+      desc: "Editá requisitos y documentos.",
+      count: tramites.length,
+    },
+    can("calificaciones") && {
+      to: "/admin/calificaciones",
+      label: "Ver calificaciones",
+      desc: "Analizá las respuestas del asistente.",
+      count: metricas.calificaciones?.total || 0,
+    },
+    can("reportes") && {
+      to: "/admin/reportes",
+      label: "Abrir reportes",
+      desc: "Exportá métricas y consultas.",
+      count: null,
+    },
+  ].filter(Boolean);
 
   return (
-    <div className="max-w-6xl">
-      <div className="border-b border-line/70 pb-12">
-        <Kicker>[ Panel de administración ]</Kicker>
-        <DisplayTitle as={2} className="mt-4">
-          ADMINISTRACIÓN.
-        </DisplayTitle>
-        <Lead className="mt-6 max-w-2xl">
-          {esSuper
-            ? `Hola, ${firstName}. Resumen de trámites, consultas del chat y cuentas de la plataforma.`
-            : `Hola, ${firstName}. Resumen de tus trámites y la actividad del panel.`}
-        </Lead>
-      </div>
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Resumen"
+        description="Una vista rápida de la actividad del asistente y del trabajo pendiente en el panel."
+      >
+        <Badge tone="bg-brand-deep/10 text-brand-deep">
+          {isSuperUser ? "Superusuario" : "Empleado"}
+        </Badge>
+      </PageHeader>
 
-      {(error || metricasPendientes || usuariosNoDisponibles) && (
-        <div role="alert" className="mt-8 rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">
-          {error && <p className="m-0">{error}</p>}
-          {metricasPendientes && <p className="m-0">No se pudieron actualizar todas las métricas del chat. Los indicadores afectados no se mostrarán como cero.</p>}
-          {usuariosNoDisponibles && <p className="m-0">No se pudo consultar el estado de las cuentas de usuario.</p>}
-        </div>
-      )}
-
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/admin/tramites"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-paper text-xs font-semibold text-ink no-underline hover:border-brand hover:text-brand-deep transition-colors shadow-xs"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-            </svg>
-            <span>Trámites</span>
-          </Link>
-          <Link
-            to="/admin/mesa-de-entrada"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-paper text-xs font-semibold text-ink no-underline hover:border-brand hover:text-brand-deep transition-colors shadow-xs"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-            </svg>
-            <span>Mesa de Entradas</span>
-          </Link>
-          <Link
-            to="/admin/conocimiento"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-paper text-xs font-semibold text-ink no-underline hover:border-brand hover:text-brand-deep transition-colors shadow-xs"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-            </svg>
-            <span>Conocimiento</span>
-          </Link>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setRefreshKey((key) => key + 1)}
-          disabled={loading}
-          className="btn-ghost text-xs inline-flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-50"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          <span>{loading ? "Actualizando…" : "Actualizar panel"}</span>
-        </button>
-      </div>
-
-      <div className="mt-12 grid gap-px bg-line border border-line overflow-hidden rounded-2xl grid-cols-2 lg:grid-cols-4">
-        {loading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-paper p-6 md:p-8">
-              <div className="animate-shimmer h-3 w-24 rounded" />
-              <div className="animate-shimmer mt-5 h-10 w-16 rounded" />
-              <div className="animate-shimmer mt-3 h-4 w-20 rounded" />
-            </div>
-          ))
-        ) : esSuper ? (
-          <>
-            <Metric label="Trámites publicados" value={publicados} hint={`de ${tramites.length} en total`} />
-            <Metric label="Consultas registradas" value={metricasPendientes ? "—" : totalConsultas} hint={metricasPendientes ? "Dato no disponible" : "agrupadas por trámite"} />
-            <Metric label="Consultas sin respuesta" value={metricasPendientes ? "—" : sinRespuestaData.length} hint={metricasPendientes ? "Dato no disponible" : "registros recientes (máximo 50)"} />
-            <Metric label="Usuarios aprobados" value={usuariosNoDisponibles ? "—" : usuariosAprobados} hint={usuariosNoDisponibles ? "Dato no disponible" : `${usuariosPendientes} pendientes`} />
-          </>
-        ) : (
-          <>
-            <Metric label="Mis trámites" value={misTramites.length} hint={`de ${tramites.length} en el sistema`} />
-            <Metric label="Publicados" value={misTramites.filter((t) => t.publicado).length} hint="visibles en el chat" />
-            <Metric label="Borradores" value={misTramites.filter((t) => !t.publicado).length} hint="aún sin publicar" />
-            <Metric label="Trámites totales" value={tramites.length} hint="en toda la plataforma" />
-          </>
-        )}
-      </div>
-
-      {!esSuper && (
-        <div className="mt-16">
-          <PendingBackend
-            title="Métricas de actividad no disponibles para este rol"
-            description="En este momento, las métricas detalladas solo están habilitadas para el superusuario. Podés seguir gestionando tus trámites desde la sección correspondiente."
-            className="mb-0"
-          />
-        </div>
-      )}
-
-      {esSuper && !loading && (
+      {cargandoMetricas || cargandoTramites ? (
+        <StatsSkeleton />
+      ) : errorMetricas ? (
+        <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{errorMetricas}</div>
+      ) : (
         <>
-          <div className="card mt-10 overflow-hidden sm:mt-16">
-            <div className="px-8 py-6 border-b border-line flex flex-wrap items-center justify-between gap-3">
-              <h2 className="display-3 text-ink m-0 uppercase">Trámites más consultados</h2>
-              <span className="text-xs text-faint font-semibold uppercase tracking-wider">
-                {metricasPendientes ? "No disponible" : "Chat"}
-              </span>
-            </div>
-            {metricasPendientes ? (
-              <SectionEmpty>No se pudieron cargar las métricas del chat.</SectionEmpty>
-            ) : topConsultados.length === 0 ? (
-              <SectionEmpty>Todavía no hay consultas registradas.</SectionEmpty>
-            ) : (
-              <div className="space-y-4 p-5 sm:p-8">
-                {topConsultados.map((c) => (
-                  <div key={c.tramiteId ?? "null"} className="flex items-center gap-4">
-                    <span className="w-40 shrink-0 truncate text-sm text-ink sm:w-64">
-                      {c.nombre || (c.tramiteId == null ? "Trámite eliminado" : `Trámite #${c.tramiteId}`)}
-                    </span>
-                    <span className="flex-1 h-2 rounded-full bg-mist overflow-hidden">
-                      <span
-                        className="block h-full bg-brand-deep rounded-full"
-                        style={{ width: `${Math.max(4, (c.count / maxConsulta) * 100)}%` }}
-                      />
-                    </span>
-                    <span className="w-10 text-right text-sm font-bold tabular-nums text-ink">{c.count}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <StatCard
+              label={isSuperUser ? "Usuarios registrados" : "Trámites a cargo"}
+              value={isSuperUser ? cuentas.length : tramites.length}
+              tone="brand"
+            />
+            <StatCard label="Respuestas" value={respuestas.total || 0} tone="info" />
+            <StatCard label="Sin respuesta" value={respuestas.sinRespuesta ?? 0} tone="warn" />
+            <StatCard
+              label="Satisfacción"
+              value={satisfaccion ?? 0}
+              tone="ok"
+              hint={satisfaccion != null ? `${satisfaccion} %` : "Sin datos"}
+            />
           </div>
 
-          <div className="card mt-10 overflow-hidden sm:mt-16">
-            <div className="px-8 py-6 border-b border-line flex flex-wrap items-center justify-between gap-3">
-              <h2 className="display-3 text-ink m-0 uppercase">Consultas sin respuesta</h2>
-              <span className="text-xs text-faint font-semibold uppercase tracking-wider">
-                {sinRespuestaRecientes.length} de hasta 50
-              </span>
-            </div>
-            {sinRespuestaRecientes.length === 0 ? (
-              <SectionEmpty>No hay consultas sin respuesta.</SectionEmpty>
-            ) : (
-              <ul className="m-0 p-0 divide-y divide-line">
-                {sinRespuestaRecientes.map((c) => (
-                  <li key={c.id} className="px-8 py-5 flex items-start justify-between gap-6">
-                    <p className="m-0 min-w-0 break-words text-sm text-ink">{c.textoConsulta || "Consulta sin texto disponible"}</p>
-                    <span className="text-xs text-faint shrink-0">{formatDate(c.fecha)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+            <PanelCard title="Por qué no sirvieron las respuestas" description="Motivos más frecuentes en las calificaciones negativas.">
+              <Donut datos={motivos.slice(0, 6)} total={totalMotivos} />
+            </PanelCard>
+
+            <PanelCard title="Trámites más consultados" description="Volumen de preguntas vinculadas a cada trámite.">
+              {porTramite.length === 0 ? (
+                <EmptyState title="Sin consultas" description="Todavía no hay consultas con trámite." />
+              ) : (
+                <div className="space-y-3.5">
+                  {porTramite.slice(0, 6).map((fila) => (
+                    <BarRow
+                      key={fila.tramiteId}
+                      label={fila.nombre || "Sin nombre"}
+                      value={fila.cantidad}
+                      max={maxConsultas}
+                    />
+                  ))}
+                </div>
+              )}
+            </PanelCard>
+
+            <PanelCard title="Mejor valorados" description="Trámites con mayor porcentaje de respuestas útiles.">
+              {ranking.length === 0 ? (
+                <EmptyState title="Sin calificaciones" description="Todavía no hay datos suficientes." />
+              ) : (
+                <ol className="m-0 p-0 list-none space-y-2.5">
+                  {ranking.map((fila, index) => (
+                    <li key={fila.tramiteId} className="flex items-center gap-3">
+                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand/10 text-brand-deep text-xs font-bold shrink-0">
+                        {index + 1}
+                      </span>
+                      <span className="flex-1 min-w-0 text-xs text-ink truncate">
+                        {fila.nombre || "Sin nombre"}
+                      </span>
+                      <Badge tone="bg-ok/10 text-ok">{fila.satisfaccion} %</Badge>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </PanelCard>
           </div>
+
+          <PanelCard title="Accesos rápidos" description="Las herramientas que tu rol puede usar en el panel.">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {accesos.map((acceso) => (
+                <Link
+                  key={acceso.to}
+                  to={acceso.to}
+                  className="group rounded-xl border border-line bg-soft/30 p-4 no-underline transition-colors hover:border-brand hover:bg-brand/5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-ink m-0">{acceso.label}</p>
+                    {acceso.count != null && (
+                      <span className="text-[10px] font-semibold text-brand-deep bg-brand/10 px-2 py-0.5 rounded-full">
+                        {acceso.count}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted m-0 mt-1.5">{acceso.desc}</p>
+                  <span className="inline-block text-[11px] font-semibold text-brand-deep mt-3 group-hover:translate-x-0.5 transition-transform">
+                    Abrir →
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </PanelCard>
         </>
       )}
-
-      <div className="card mt-16 overflow-hidden">
-        <div className="px-8 py-6 border-b border-line flex flex-wrap items-center justify-between gap-3">
-          <h2 className="display-3 text-ink m-0 uppercase">Trámites recientes</h2>
-          <Link
-            to="/admin/tramites"
-            className="text-xs text-faint font-semibold uppercase tracking-wider no-underline hover:text-brand-deep transition-colors"
-          >
-            Ver todos
-          </Link>
-        </div>
-        {loading ? (
-          <div className="p-8 space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="animate-shimmer h-5 rounded" />
-            ))}
-          </div>
-        ) : recientes.length === 0 ? (
-          <SectionEmpty>Todavía no hay trámites cargados.</SectionEmpty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[10px] uppercase tracking-[0.18em] text-faint">
-                  <th className="px-8 py-4 font-bold">Trámite</th>
-                  <th className="px-8 py-4 font-bold">Sector</th>
-                  <th className="px-8 py-4 font-bold">Encargado</th>
-                  <th className="px-8 py-4 font-bold">Estado</th>
-                  <th className="px-8 py-4 font-bold">Actualizado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {recientes.map((t) => (
-                  <tr key={t.id} className="hover:bg-mist/60 transition-colors">
-                    <td className="px-8 py-6 text-ink font-semibold">
-                      <Link to={`/admin/tramites/${t.id}`} className="no-underline text-ink hover:text-brand-deep transition-colors">
-                        {t.nombre}
-                      </Link>
-                    </td>
-                    <td className="px-8 py-6 text-muted">{t.sector?.nombre || "—"}</td>
-                    <td className="px-8 py-6 text-muted">{t.encargado?.nombre || "—"}</td>
-                    <td className="px-8 py-6">
-                      <span
-                        className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide rounded-full ${
-                          t.publicado ? "bg-ok/10 text-ok" : "bg-muted/15 text-muted"
-                        }`}
-                      >
-                        {t.publicado ? "Publicado" : "Borrador"}
-                      </span>
-                    </td>
-                    <td className="px-8 py-6 text-muted text-xs">{formatDate(t.updatedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

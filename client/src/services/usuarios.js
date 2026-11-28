@@ -80,3 +80,18 @@ export async function eliminarMiCuenta() {
   const { data } = await api.delete("/api/usuarios/me");
   return data;
 }
+
+export async function misSectores() {
+  const { data } = await api.get("/api/usuarios/me/sectores");
+  return data;
+}
+
+export async function sectoresDeUsuario(id) {
+  const { data } = await api.get(`/api/usuarios/${id}/sectores`);
+  return data;
+}
+
+export async function asignarSectores(id, sectorIds) {
+  const { data } = await api.put(`/api/usuarios/${id}/sectores`, { sectorIds });
+  return data;
+}

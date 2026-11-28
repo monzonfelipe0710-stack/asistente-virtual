@@ -9,10 +9,9 @@
 .scroll-float__word {
   display: inline-block;
   white-space: nowrap;
-  margin-right: 0.32em;
 }
-.scroll-float__word:last-child {
-  margin-right: 0;
+.scroll-float__space {
+  white-space: pre;
 }
 .scroll-float__char {
   display: inline-block;

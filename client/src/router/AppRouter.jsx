@@ -1,10 +1,72 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
-import BotOnboardingModal from "../components/common/BotOnboardingModal";
+import { useAuth } from "../context/AuthContext";
+import { TUTORIAL_TRIGGER_KEY_PREFIX } from "../lib/onboarding";
 import AccessibilityMenu from "../components/common/AccessibilityMenu";
 import AppRoutes from "./routes";
 
+const BotOnboardingModal = lazy(() => import("../components/common/BotOnboardingModal"));
+
 const EXIT_MS = 180;
+
+function LazyOnboardingModal() {
+  const { user } = useAuth();
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const loadedRef = useRef(false);
+  const pendingEventRef = useRef(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      try {
+        if (localStorage.getItem(`${TUTORIAL_TRIGGER_KEY_PREFIX}${user?.id || "guest"}`) === "true") {
+          setShouldLoad(true);
+        }
+      } catch {
+        return;
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const remember = (eventName) => {
+      if (!loadedRef.current) pendingEventRef.current = eventName;
+      setShouldLoad(true);
+    };
+    const onTrigger = () => remember("chatap-trigger-onboarding");
+    const onForce = () => remember("chatap-force-open-tutorial");
+
+    window.addEventListener("chatap-trigger-onboarding", onTrigger);
+    window.addEventListener("chatap-force-open-tutorial", onForce);
+
+    return () => {
+      window.removeEventListener("chatap-trigger-onboarding", onTrigger);
+      window.removeEventListener("chatap-force-open-tutorial", onForce);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad) return undefined;
+
+    loadedRef.current = true;
+    const eventName = pendingEventRef.current;
+    pendingEventRef.current = null;
+    if (!eventName) return undefined;
+
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent(eventName));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [shouldLoad]);
+
+  if (!shouldLoad) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <BotOnboardingModal />
+    </Suspense>
+  );
+}
 
 function RouteTransition() {
   const location = useLocation();
@@ -59,7 +121,7 @@ function RouteTransition() {
 export default function AppRouter() {
   return (
     <BrowserRouter>
-      <BotOnboardingModal />
+      <LazyOnboardingModal />
       <AccessibilityMenu />
       <RouteTransition />
     </BrowserRouter>

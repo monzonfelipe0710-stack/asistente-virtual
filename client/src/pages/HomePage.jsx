@@ -4,12 +4,12 @@ import "./HomePage.css";
 import Navbar from "../components/common/Navbar";
 import Footer from "../components/common/Footer";
 import LogoLoop from "../components/common/LogoLoop";
-import InteractiveChatMockup from "../components/common/InteractiveChatMockup";
-import ChatBotAvatar from "../components/ChatBotAvatar";
 import HeroCinematicBackground from "../components/common/HeroCinematicBackground";
 import ScrollFloat from "../components/common/ScrollFloat";
 import useTheme from "../hooks/useTheme";
 
+const ChatBotAvatar = lazy(() => import("../components/ChatBotAvatar"));
+const InteractiveChatMockup = lazy(() => import("../components/common/InteractiveChatMockup"));
 const Particles = lazy(() => import("../components/common/Particles"));
 
 /* ------------------------------------------------------------------
@@ -181,6 +181,18 @@ export default function HomePage() {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 767px)").matches;
   });
+  const [particlesReady, setParticlesReady] = useState(false);
+
+  useEffect(() => {
+    const schedule = window.requestIdleCallback
+      ? (callback) => window.requestIdleCallback(callback, { timeout: 1200 })
+      : (callback) => window.setTimeout(callback, 300);
+    const cancel = window.cancelIdleCallback
+      ? (id) => window.cancelIdleCallback(id)
+      : (id) => window.clearTimeout(id);
+    const id = schedule(() => setParticlesReady(true));
+    return () => cancel(id);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -222,10 +234,10 @@ export default function HomePage() {
       {/* Fondo de partículas WebGL: solo en pantallas grandes para no
           castigar el rendimiento de celulares y tablets. En móvil usamos
           un degradado estático equivalente. */}
-      {isMobile ? (
+      {isMobile || !particlesReady ? (
         <div className="home-fallback-drift" aria-hidden="true" />
       ) : (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="home-fallback-drift" aria-hidden="true" />}>
           <div className="home-particles-bg" aria-hidden="true">
             <Particles
               className="w-full h-full"
@@ -487,7 +499,9 @@ export default function HomePage() {
                 <span className="assistant-showcase__label-tag">Experiencia interactiva</span>
               </div>
               <div className="assistant-showcase__mockup">
-                <InteractiveChatMockup />
+                <Suspense fallback={null}>
+                  <InteractiveChatMockup />
+                </Suspense>
               </div>
             </div>
 
@@ -599,7 +613,9 @@ export default function HomePage() {
           <div className="ed-max">
             <div className="max-w-2xl mx-auto text-center flex flex-col items-center gap-6">
               <div className="p-2 rounded-2xl bg-brand/10 border border-brand/20">
-                <ChatBotAvatar size={56} reaction="happy" followMouse={false} />
+                <Suspense fallback={<div className="h-14 w-14" aria-hidden="true" />}>
+                  <ChatBotAvatar size={56} reaction="happy" followMouse={false} />
+                </Suspense>
               </div>
 
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-ink m-0">

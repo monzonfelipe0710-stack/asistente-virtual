@@ -30,6 +30,7 @@ const crearIdConsultaLocal = () => `c_${Date.now()}`;
 const crearIdMensajeBot = () => `bot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const crearIdConversacion = () => `chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const THREADS_PREFIX = "chatap.threads.";
+const DELETED_PREFIX = "chatap.deleted-consultas.";
 const TRAMITES_CACHE_KEY = "chatap.tramites-publicados.v1";
 
 function cargarCacheTramitesPublicados() {
@@ -63,6 +64,28 @@ function guardarConversaciones(userId, conversations) {
     );
   } catch {
     // Si el navegador no permite almacenamiento, el chat sigue funcionando en memoria.
+  }
+}
+
+function cargarConsultasBorradas(userId) {
+  if (typeof window === "undefined" || !userId) return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DELETED_PREFIX + userId) || "[]");
+    return Array.isArray(parsed)
+      ? parsed.map(Number).filter((id) => Number.isFinite(id))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function guardarConsultasBorradas(userId, ids) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    const normalizados = [...new Set(ids.map(Number).filter((id) => Number.isFinite(id)))];
+    window.localStorage.setItem(DELETED_PREFIX + userId, JSON.stringify(normalizados));
+  } catch {
+    // Sin almacenamiento, la lista de borrados vive solo durante la sesión.
   }
 }
 
@@ -161,6 +184,9 @@ export default function ChatWindow({ initialQuery = null }) {
   const activeThreadIdRef = useRef(activeThreadId);
   const [savedThreads, setSavedThreads] = useState(() =>
     user?.id ? cargarConversaciones(user.id) : []
+  );
+  const [deletedConsultaIds, setDeletedConsultaIds] = useState(() =>
+    user?.id ? cargarConsultasBorradas(user.id) : []
   );
   const threadOwnerRef = useRef(user?.id || null);
 
@@ -412,6 +438,7 @@ export default function ChatWindow({ initialQuery = null }) {
     if (threadOwnerRef.current !== effectiveId) {
       threadOwnerRef.current = effectiveId;
       setSavedThreads(effectiveId ? cargarConversaciones(effectiveId) : []);
+      setDeletedConsultaIds(effectiveId ? cargarConsultasBorradas(effectiveId) : []);
       setPendingDeleteKeys(new Set());
       const nextThreadId = crearIdConversacion();
       activeThreadIdRef.current = nextThreadId;
@@ -471,16 +498,31 @@ export default function ChatWindow({ initialQuery = null }) {
   const historyQueries = useMemo(() => {
     if (!isAuthenticated || !userId) return [];
 
-    const localThreads = savedThreads.map((thread) => ({
-      ...thread,
-      threadId: thread.id,
-      text: thread.title || thread.text || "Nueva consulta",
-      at: thread.updatedAt || thread.at,
-    }));
+    const mismoContenido = (textoA, fechaA, textoB, fechaB) => {
+      const a = new Date(fechaA || 0).getTime();
+      const b = new Date(fechaB || 0).getTime();
+      return (
+        String(textoA || "").trim() === String(textoB || "").trim() &&
+        Number.isFinite(a) &&
+        Number.isFinite(b) &&
+        Math.abs(a - b) <= 90000
+      );
+    };
 
-    // Los hilos locales ofrecen la conversación completa en este navegador.
-    // En otro dispositivo, recuperamos las consultas persistidas por la API
-    // para que el historial no dependa exclusivamente de localStorage.
+    const localThreads = savedThreads
+      .map((thread) => ({
+        ...thread,
+        threadId: thread.id,
+        text: thread.title || thread.text || "Nueva consulta",
+        at: thread.updatedAt || thread.at,
+      }))
+      .reduce((acc, thread) => {
+        if (acc.some((prev) => mismoContenido(prev.text, prev.at, thread.text, thread.at))) {
+          return acc;
+        }
+        return [...acc, thread];
+      }, []);
+
     const consultasIncluidasEnHilos = new Set(
       savedThreads.flatMap((thread) =>
         thread.messages
@@ -494,7 +536,8 @@ export default function ChatWindow({ initialQuery = null }) {
           .filter((consulta) =>
             consulta?.id !== null &&
             consulta?.id !== undefined &&
-            !consultasIncluidasEnHilos.has(String(consulta.id))
+            !consultasIncluidasEnHilos.has(String(consulta.id)) &&
+            !deletedConsultaIds.includes(Number(consulta.id))
           )
           .map((consulta) => ({
             id: consulta.id,
@@ -505,12 +548,21 @@ export default function ChatWindow({ initialQuery = null }) {
             motivoCalificacion: consulta.motivoCalificacion ?? null,
             tramite: consulta.tramite || null,
           }))
+          .reduce((acc, consulta) => {
+            if (
+              acc.some((prev) => mismoContenido(prev.text, prev.at, consulta.text, consulta.at)) ||
+              localThreads.some((thread) => mismoContenido(thread.text, thread.at, consulta.text, consulta.at))
+            ) {
+              return acc;
+            }
+            return [...acc, consulta];
+          }, [])
       : [];
 
     return [...localThreads, ...consultasRemotas]
       .sort((a, b) => new Date(b.updatedAt || b.at || 0) - new Date(a.updatedAt || a.at || 0))
       .slice(0, HISTORY_LIMIT);
-  }, [userId, savedThreads, isAuthenticated, token, consultas]);
+  }, [userId, savedThreads, isAuthenticated, token, consultas, deletedConsultaIds]);
 
   const displayedHistoryQueries = useMemo(
     () => historyQueries.filter((item) => !pendingDeleteKeys.has(claveHistorial(item))),
@@ -1247,64 +1299,149 @@ export default function ChatWindow({ initialQuery = null }) {
     setPhase("chat");
   }
 
+  async function borrarConsultaRemota(id) {
+    try {
+      await eliminarConsulta(id);
+    } catch (error) {
+      // Si ya estaba desvinculada, el borrado es idempotente para la persona.
+      if (error?.response?.status !== 404) throw error;
+    }
+  }
+
+  function marcarConsultasBorradas(ids) {
+    if (!userId || !ids.length) return;
+    setDeletedConsultaIds((previous) => {
+      const next = [...new Set([...previous, ...ids.map(Number)].filter((id) => Number.isFinite(id)))];
+      guardarConsultasBorradas(userId, next);
+      return next;
+    });
+  }
+
   // Borrar una consulta puntual del historial guardado.
   async function handleDeleteQuery(query) {
     const effectiveId = userId || "ciudadano_anonimo";
-    if (query.threadId) {
-      const next = savedThreads.filter((thread) => thread.id !== query.threadId);
+    if (pendingDeleteKeys.has(claveHistorial(query))) return;
+
+    const thread = query.threadId
+      ? savedThreads.find((item) => item.id === query.threadId)
+      : null;
+    const mensajesUsuarioDelHilo = thread
+      ? thread.messages.filter((message) => message.type === "user")
+      : [];
+    const idsPorConsultaId = thread
+      ? thread.messages
+          .map((message) => Number(message.consultaId))
+          .filter((id) => Number.isFinite(id))
+      : [];
+    const idsPorTextoYFecha = token
+      ? consultas
+          .filter((consulta) => {
+            const texto = consulta.textoConsulta || consulta.pregunta;
+            if (!mensajesUsuarioDelHilo.some((message) => message.text === texto)) return false;
+            const fechaConsulta = new Date(consulta.fecha).getTime();
+            return mensajesUsuarioDelHilo.some((message) => {
+              const fechaMensaje = new Date(message.timestamp).getTime();
+              if (!Number.isFinite(fechaConsulta) || !Number.isFinite(fechaMensaje)) return true;
+              return Math.abs(fechaConsulta - fechaMensaje) < 60000;
+            });
+          })
+          .map((consulta) => Number(consulta.id))
+          .filter((id) => Number.isFinite(id))
+      : [];
+    const consultaIdsDelHilo = [...new Set([...idsPorConsultaId, ...idsPorTextoYFecha])];
+    const keysOcultas = [
+      claveHistorial(query),
+      ...consultaIdsDelHilo.map((id) => `consulta:${id}`),
+    ];
+    const previousThreads = savedThreads;
+    const isActiveConversation = thread
+      ? thread.id === activeThreadId
+      : messages.some((message) =>
+          token
+            ? message.consultaId === query.id
+            : query.id
+              ? message.id === query.id
+              : message.type === "user" &&
+                message.text === query.text &&
+                (!query.at ||
+                  Math.abs(new Date(message.timestamp).getTime() - new Date(query.at).getTime()) < 5000)
+        );
+
+    // Ocultamos la fila al instante y mantenemos ocultas sus consultas remotas
+    // mientras termina el borrado, para que no reaparezcan durante la request.
+    setPendingDeleteKeys((previous) => {
+      const next = new Set(previous);
+      keysOcultas.forEach((key) => next.add(key));
+      return next;
+    });
+
+    if (thread) {
+      const next = previousThreads
+        .filter((item) => item.id !== thread.id)
+        .map((item) => {
+          if (!consultaIdsDelHilo.length) return item;
+          const messagesFiltrados = item.messages.filter(
+            (message) => !consultaIdsDelHilo.includes(Number(message.consultaId))
+          );
+          if (messagesFiltrados.length === item.messages.length) return item;
+          const primeraPregunta = messagesFiltrados.find((message) => message.type === "user");
+          return {
+            ...item,
+            messages: messagesFiltrados,
+            title: primeraPregunta?.text || item.title,
+            text: primeraPregunta?.text || item.text,
+          };
+        })
+        .filter((item) => item.messages.some((message) => message.type === "user"));
       guardarConversaciones(effectiveId, next);
       setSavedThreads(next);
-      if (query.threadId === activeThreadId) resetConversation();
-      setAnnounce("Conversación borrada del historial.");
-      return;
-    }
-
-    const key = claveHistorial(query);
-    if (pendingDeleteKeys.has(key)) return;
-
-    const isActiveConversation = messages.some((message) =>
-      token
-        ? message.consultaId === query.id
-        : query.id
-          ? message.id === query.id
-          : message.type === "user" &&
-            message.text === query.text &&
-            (!query.at ||
-              Math.abs(new Date(message.timestamp).getTime() - new Date(query.at).getTime()) < 5000)
-    );
-
-    // Ocultamos la fila al instante y dejamos la operación remota en segundo
-    // plano para que el historial no parezca trabado.
-    setPendingDeleteKeys((previous) => new Set(previous).add(key));
-    if (!token || typeof query.id !== "number") {
-      removeMemoryMessage(effectiveId, query.at);
-      removeLocalConversation(query);
-      if (query.id) removeConsulta(query.id);
-      if (isActiveConversation) resetConversation();
-      setHistoryVersion((v) => v + 1);
-      setAnnounce("Conversación borrada del historial.");
-      setPendingDeleteKeys((previous) => {
-        const next = new Set(previous);
-        next.delete(key);
-        return next;
-      });
-      return;
     }
 
     try {
-      await eliminarConsulta(query.id);
-      removeConsulta(query.id);
+      if (thread) {
+        if (token && consultaIdsDelHilo.length) {
+          await Promise.all(consultaIdsDelHilo.map((id) => borrarConsultaRemota(id)));
+          consultaIdsDelHilo.forEach((id) => removeConsulta(id));
+          marcarConsultasBorradas(consultaIdsDelHilo);
+        } else if (!token) {
+          thread.messages.forEach((message) => {
+            if (message.type === "user" && message.timestamp) {
+              removeMemoryMessage(effectiveId, message.timestamp);
+            }
+          });
+        }
+        if (isActiveConversation) resetConversation();
+      } else if (!token || typeof query.id !== "number") {
+        removeMemoryMessage(effectiveId, query.at);
+        removeLocalConversation(query);
+        if (query.id) removeConsulta(query.id);
+        if (isActiveConversation) resetConversation();
+      } else {
+        await borrarConsultaRemota(query.id);
+        removeConsulta(query.id);
+        marcarConsultasBorradas([query.id]);
+        if (isActiveConversation) resetConversation();
+      }
+
+      setHistoryVersion((v) => v + 1);
+      setAnnounce("Conversación borrada del historial.");
+    } catch (error) {
+      const idsParaOcultar = thread
+        ? consultaIdsDelHilo
+        : typeof query.id === "number"
+          ? [query.id]
+          : [];
+      marcarConsultasBorradas(idsParaOcultar);
       if (isActiveConversation) resetConversation();
       setHistoryVersion((v) => v + 1);
       setAnnounce("Conversación borrada del historial.");
-      // La fila permanece oculta hasta que el estado de consultas se sincronice.
-    } catch (error) {
+      toast?.(apiErrorMessage(error, "Se quitó del historial, pero no se pudo avisar al servidor."), "error");
+    } finally {
       setPendingDeleteKeys((previous) => {
         const next = new Set(previous);
-        next.delete(key);
+        keysOcultas.forEach((key) => next.delete(key));
         return next;
       });
-      toast?.(apiErrorMessage(error, "No se pudo borrar esta conversación."), "error");
     }
   }
 

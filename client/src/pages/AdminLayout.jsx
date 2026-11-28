@@ -6,16 +6,12 @@ import { roleLabel } from "../lib/roles";
 
 const SECTION_TITLES = {
   "/admin": "Resumen",
-  "/admin/mesa-de-entrada": "Mesa de Entradas",
   "/admin/solicitudes": "Solicitudes",
-  "/admin/usuarios": "Usuarios",
-  "/admin/sectores": "Sectores",
-  "/admin/conocimiento": "Conocimiento",
   "/admin/tramites": "Trámites",
-  "/admin/siged": "Integración SIGED",
-  "/admin/configuracion": "Configuración",
+  "/admin/usuarios": "Usuarios",
+  "/admin/documentos": "Documentos",
+  "/admin/calificaciones": "Calificaciones",
   "/admin/reportes": "Reportes",
-  "/admin/calificacion": "Calificación",
 };
 
 export default function AdminLayout() {
@@ -126,7 +122,7 @@ export default function AdminLayout() {
               </svg>
             </button>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-faint m-0">Panel de administración</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-faint m-0">Acceso interno / Panel de administración</p>
               <h1 className="text-[15px] font-bold leading-tight tracking-tight m-0 truncate" style={{ color: "var(--color-ink)" }}>{sectionTitle}</h1>
             </div>
           </div>

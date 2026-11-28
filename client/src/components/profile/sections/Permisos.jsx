@@ -15,6 +15,7 @@ const KEY_ICON = {
   documentos: ICONS.solicitud,
   configuracion: ICONS.key,
   reportes: ICONS.solicitud,
+  calificaciones: ICONS.solicitud,
 };
 
 export default function Permisos() {

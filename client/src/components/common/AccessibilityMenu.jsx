@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { readA11y, saveA11y } from "../../lib/accessibility";
 import useTheme from "../../hooks/useTheme";
-import { forceOpenTutorial } from "./BotOnboardingModal";
+import { forceOpenTutorial } from "../../lib/onboarding";
 
 const TEXT_OPTIONS = [
   { id: "normal", label: "Normal", preview: "0.85rem" },
