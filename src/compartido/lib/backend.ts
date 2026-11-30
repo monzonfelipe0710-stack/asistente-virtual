@@ -416,10 +416,12 @@ export function pedirConsultasSinRespuesta(filtros: FiltrosDeMetricas = {}) {
   return pedir<ConsultaSinRespuestaApi[]>(rutaDeMetrica("/metricas/sin-respuesta", filtros));
 }
 
+// Un documento es un archivo subido (tipo = su MIME) o un enlace a otra web (urlExterna).
 export interface DocumentoApi {
   id: number;
   nombre: string;
   tipo: string | null;
+  urlExterna: string | null;
   createdAt: string;
 }
 
@@ -484,6 +486,33 @@ export async function subirDocumento(tramiteId: number, archivo: ArchivoElegido,
   await agregarArchivo(formulario, archivo);
   if (nombre) formulario.append("nombre", nombre);
   return pedir<DocumentoApi>(`/tramites/${tramiteId}/documentos`, { metodo: "POST", cuerpo: formulario });
+}
+
+export function crearEnlace(tramiteId: number, nombre: string, urlExterna: string) {
+  return pedir<DocumentoApi>(`/tramites/${tramiteId}/documentos`, {
+    metodo: "POST",
+    cuerpo: { nombre, urlExterna },
+  });
+}
+
+// Cambia el nombre, reemplaza el archivo o cambia la dirección del enlace. Con archivo va como
+// formulario (multipart); sin archivo, como JSON. Solo se manda lo que cambió.
+export async function actualizarDocumento(
+  tramiteId: number,
+  documentoId: number,
+  cambios: { nombre?: string; urlExterna?: string; archivo?: ArchivoElegido }
+) {
+  const ruta = `/tramites/${tramiteId}/documentos/${documentoId}`;
+  if (cambios.archivo) {
+    const formulario = new FormData();
+    await agregarArchivo(formulario, cambios.archivo);
+    if (cambios.nombre !== undefined) formulario.append("nombre", cambios.nombre);
+    return pedir<DocumentoApi>(ruta, { metodo: "PATCH", cuerpo: formulario });
+  }
+  const cuerpo: { nombre?: string; urlExterna?: string } = {};
+  if (cambios.nombre !== undefined) cuerpo.nombre = cambios.nombre;
+  if (cambios.urlExterna !== undefined) cuerpo.urlExterna = cambios.urlExterna;
+  return pedir<DocumentoApi>(ruta, { metodo: "PATCH", cuerpo });
 }
 
 // Link estable y público: no vence ni expone el bucket, y sirve para archivos y enlaces externos.

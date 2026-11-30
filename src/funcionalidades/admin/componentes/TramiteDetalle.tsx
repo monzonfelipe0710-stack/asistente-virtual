@@ -4,6 +4,8 @@ import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
 
 import { Radius, Spacing, Type, useColors } from "@/compartido/constantes/theme";
 import {
+  actualizarDocumento,
+  crearEnlace,
   eliminarDocumento,
   mensajeDeError,
   pedirDocumentos,
@@ -22,6 +24,7 @@ import { Field } from "@/compartido/ui/Field";
 import { Input } from "@/compartido/ui/Input";
 import { KeyValue } from "@/compartido/ui/KeyValue";
 import { Modal } from "@/compartido/ui/Modal";
+import { Segmented } from "@/compartido/ui/Segmented";
 import { Text } from "@/compartido/ui/Text";
 import { useToast } from "@/compartido/ui/Toast";
 
@@ -45,6 +48,43 @@ function extensionDe(nombre: string) {
   const partes = nombre.split(".");
   if (partes.length > 1) return partes.pop()!.toLowerCase();
   return "";
+}
+
+const FORMAS_DE_AGREGAR = ["Archivo", "Enlace"] as const;
+type FormaDeAgregar = (typeof FORMAS_DE_AGREGAR)[number];
+
+function esUrlWeb(valor: string) {
+  try {
+    const url = new URL(valor);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function sitioDe(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function descripcionDe(doc: DocumentoApi) {
+  if (doc.urlExterna) return `Enlace · ${sitioDe(doc.urlExterna)}`;
+  return extensionDe(doc.nombre).toUpperCase() || "Archivo";
+}
+
+async function pedirArchivo(): Promise<ArchivoSeleccionado | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: TIPOS_PERMITIDOS, copyToCacheDirectory: true });
+  if (res.canceled) return null;
+  const a = res.assets[0];
+  return {
+    uri: a.uri,
+    name: a.name,
+    mimeType: a.mimeType ?? "application/octet-stream",
+    size: a.size ?? undefined,
+  };
 }
 
 function mensajeDeArchivoInvalido(archivo: ArchivoSeleccionado) {
@@ -88,6 +128,13 @@ export function TramiteDetalle({
   const [nombreDocumento, setNombreDocumento] = useState("");
   const [subiendo, setSubiendo] = useState(false);
   const [borrandoDocumento, setBorrandoDocumento] = useState<DocumentoApi | null>(null);
+  const [formaDeAgregar, setFormaDeAgregar] = useState<FormaDeAgregar>("Archivo");
+  const [urlEnlace, setUrlEnlace] = useState("");
+  const [editando, setEditando] = useState<DocumentoApi | null>(null);
+  const [nombreEditado, setNombreEditado] = useState("");
+  const [urlEditada, setUrlEditada] = useState("");
+  const [archivoNuevo, setArchivoNuevo] = useState<ArchivoSeleccionado | null>(null);
+  const [guardando, setGuardando] = useState(false);
 
   const cargarDocumentos = useCallback(async () => {
     setDocumentos(await pedirDocumentos(tramiteId));
@@ -111,18 +158,87 @@ export function TramiteDetalle({
   }, [tramiteId, version]);
 
   async function elegirArchivo() {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: TIPOS_PERMITIDOS,
-      copyToCacheDirectory: true,
-    });
-    if (res.canceled) return;
-    const a = res.assets[0];
-    setArchivo({
-      uri: a.uri,
-      name: a.name,
-      mimeType: a.mimeType ?? "application/octet-stream",
-      size: a.size ?? undefined,
-    });
+    const elegido = await pedirArchivo();
+    if (elegido) setArchivo(elegido);
+  }
+
+  async function agregarEnlace() {
+    const nombre = nombreDocumento.trim();
+    const url = urlEnlace.trim();
+    if (!nombre) {
+      push("Un enlace necesita un nombre");
+      return;
+    }
+    if (!esUrlWeb(url)) {
+      push("La dirección tiene que empezar con http:// o https://");
+      return;
+    }
+    setSubiendo(true);
+    try {
+      await crearEnlace(tramiteId, nombre, url);
+      push("Enlace agregado");
+      setNombreDocumento("");
+      setUrlEnlace("");
+      await cargarDocumentos();
+    } catch (e) {
+      push(mensajeDeError(e, "No se pudo agregar el enlace."));
+    } finally {
+      setSubiendo(false);
+    }
+  }
+
+  function abrirEdicion(doc: DocumentoApi) {
+    setEditando(doc);
+    setNombreEditado(doc.nombre);
+    setUrlEditada(doc.urlExterna ?? "");
+    setArchivoNuevo(null);
+  }
+
+  async function elegirArchivoNuevo() {
+    const elegido = await pedirArchivo();
+    if (elegido) setArchivoNuevo(elegido);
+  }
+
+  async function guardarEdicion() {
+    const doc = editando;
+    if (!doc) return;
+    const nombre = nombreEditado.trim();
+    const url = urlEditada.trim();
+    if (!nombre) {
+      push("El nombre no puede quedar vacío");
+      return;
+    }
+    if (doc.urlExterna && !esUrlWeb(url)) {
+      push("La dirección tiene que empezar con http:// o https://");
+      return;
+    }
+    if (archivoNuevo) {
+      const mensajeInvalido = mensajeDeArchivoInvalido(archivoNuevo);
+      if (mensajeInvalido) {
+        push(mensajeInvalido);
+        return;
+      }
+    }
+    const cambios = {
+      nombre: nombre !== doc.nombre ? nombre : undefined,
+      urlExterna: doc.urlExterna && url !== doc.urlExterna ? url : undefined,
+      archivo: archivoNuevo ?? undefined,
+    };
+    if (cambios.nombre === undefined && cambios.urlExterna === undefined && !cambios.archivo) {
+      setEditando(null);
+      return;
+    }
+    setGuardando(true);
+    try {
+      const actualizado = await actualizarDocumento(tramiteId, doc.id, cambios);
+      setDocumentos((lista) => lista.map((d) => (d.id === doc.id ? actualizado : d)));
+      push(cambios.archivo ? "Archivo reemplazado" : "Documento actualizado");
+      setEditando(null);
+    } catch (e) {
+      push(mensajeDeError(e, "No se pudo guardar el documento."));
+    } finally {
+      setGuardando(false);
+    }
   }
 
   async function subir() {
@@ -198,7 +314,7 @@ export function TramiteDetalle({
   return (
     <>
       <Modal
-        open={borrandoDocumento === null}
+        open={borrandoDocumento === null && editando === null}
         title={tramite?.nombre ?? "Trámite"}
         onClose={onClose}
         footer={armarPie()}
@@ -251,26 +367,45 @@ export function TramiteDetalle({
             <Text style={[Type.label, { color: C.ink }]}>Documentos ({documentos.length})</Text>
             {puedeGestionar && (
               <View style={[styles.caja, { borderColor: C.border }]}>
-                <Field label="Nombre (opcional)">
+                <Segmented value={formaDeAgregar} options={FORMAS_DE_AGREGAR} onChange={setFormaDeAgregar} />
+                <Field label={formaDeAgregar === "Enlace" ? "Nombre" : "Nombre (opcional)"}>
                   <Input
                     value={nombreDocumento}
                     onChangeText={setNombreDocumento}
                     placeholder="Ej: Formulario oficial"
                   />
                 </Field>
-                <Field label="Archivo (PDF/DOCX, hasta 10 MB)">
-                  <Btn
-                    label={archivo ? archivo.name : "Elegir archivo"}
-                    variant="secondary"
-                    size="md"
-                    icon="paperclip"
-                    onPress={elegirArchivo}
-                  />
-                </Field>
-                {!!archivo?.size && (
-                  <Text style={[Type.meta, { color: C.ink3 }]}>{formatFileSize(archivo.size)}</Text>
+                {formaDeAgregar === "Archivo" ? (
+                  <>
+                    <Field label="Archivo (PDF/DOCX, hasta 10 MB)">
+                      <Btn
+                        label={archivo ? archivo.name : "Elegir archivo"}
+                        variant="secondary"
+                        size="md"
+                        icon="paperclip"
+                        onPress={elegirArchivo}
+                      />
+                    </Field>
+                    {!!archivo?.size && (
+                      <Text style={[Type.meta, { color: C.ink3 }]}>{formatFileSize(archivo.size)}</Text>
+                    )}
+                    <Btn label={subiendo ? "Subiendo…" : "Subir"} size="md" onPress={subir} loading={subiendo} />
+                  </>
+                ) : (
+                  <>
+                    <Field label="Dirección" hint="Una página de otra web, por ejemplo un formulario oficial">
+                      <Input
+                        value={urlEnlace}
+                        onChangeText={setUrlEnlace}
+                        placeholder="https://"
+                        keyboardType="url"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                      />
+                    </Field>
+                    <Btn label="Agregar enlace" size="md" onPress={agregarEnlace} loading={subiendo} />
+                  </>
                 )}
-                <Btn label={subiendo ? "Subiendo…" : "Subir"} size="md" onPress={subir} loading={subiendo} />
               </View>
             )}
             {documentos.length === 0 && (
@@ -278,16 +413,24 @@ export function TramiteDetalle({
             )}
             {documentos.map((doc) => (
               <View key={doc.id} style={[styles.documento, { borderBottomColor: C.border }]}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.datosDelDocumento}>
                   <Text style={[Type.body, { color: C.ink }]} numberOfLines={1}>
                     {doc.nombre}
                   </Text>
-                  <Text style={[Type.meta, { color: C.ink2 }]}>
-                    {extensionDe(doc.nombre).toUpperCase() || "Archivo"} · {formatDate(doc.createdAt)}
+                  <Text style={[Type.meta, { color: C.ink2 }]} numberOfLines={1}>
+                    {descripcionDe(doc)} · {formatDate(doc.createdAt)}
                   </Text>
                 </View>
                 <View style={styles.acciones}>
-                  <Btn label="Descargar" variant="ghost" size="md" onPress={() => descargar(doc)} />
+                  <Btn
+                    label={doc.urlExterna ? "Abrir" : "Descargar"}
+                    variant="ghost"
+                    size="md"
+                    onPress={() => descargar(doc)}
+                  />
+                  {puedeGestionar && (
+                    <Btn label="Editar" variant="ghost" size="md" onPress={() => abrirEdicion(doc)} />
+                  )}
                   {puedeGestionar && (
                     <Btn label="Eliminar" variant="danger" size="md" onPress={() => setBorrandoDocumento(doc)} />
                   )}
@@ -305,6 +448,45 @@ export function TramiteDetalle({
               />
             )}
           </>
+        )}
+      </Modal>
+
+      <Modal
+        open={editando !== null}
+        title="Editar documento"
+        onClose={() => setEditando(null)}
+        footer={[
+          <Btn key="cancelar" label="Cancelar" variant="secondary" onPress={() => setEditando(null)} />,
+          <Btn key="guardar" label="Guardar" onPress={guardarEdicion} loading={guardando} />,
+        ]}
+      >
+        <Field label="Nombre">
+          <Input value={nombreEditado} onChangeText={setNombreEditado} placeholder="Ej: Formulario oficial" />
+        </Field>
+        {editando?.urlExterna ? (
+          <Field label="Dirección">
+            <Input
+              value={urlEditada}
+              onChangeText={setUrlEditada}
+              placeholder="https://"
+              keyboardType="url"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </Field>
+        ) : (
+          <Field label="Reemplazar archivo (opcional)" hint="PDF o DOCX, hasta 10 MB. Reemplaza al actual.">
+            <Btn
+              label={archivoNuevo ? archivoNuevo.name : "Elegir archivo nuevo"}
+              variant="secondary"
+              size="md"
+              icon="paperclip"
+              onPress={elegirArchivoNuevo}
+            />
+          </Field>
+        )}
+        {!!archivoNuevo?.size && (
+          <Text style={[Type.meta, { color: C.ink3 }]}>{formatFileSize(archivoNuevo.size)}</Text>
         )}
       </Modal>
 
@@ -337,12 +519,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.lg,
   },
+  // Si las acciones no entran al lado del nombre, bajan a otra línea.
   documento: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: Spacing[3],
     paddingVertical: Spacing[2],
     borderBottomWidth: 1,
+  },
+  datosDelDocumento: {
+    flexGrow: 1,
+    flexBasis: 160,
+    minWidth: 0,
   },
   acciones: {
     flexDirection: "row",
