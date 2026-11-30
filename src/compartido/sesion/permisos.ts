@@ -5,7 +5,6 @@ export type Permission =
   | "tramites"
   | "solicitudes"
   | "usuarios"
-  | "documentos"
   | "calificaciones"
   | "reportes";
 
@@ -20,7 +19,6 @@ export const PERMISSIONS: Record<AuthRole, Permission[]> = {
   Empleado: [
     "dashboard",
     "tramites",
-    "documentos",
     "calificaciones",
     "reportes",
   ],

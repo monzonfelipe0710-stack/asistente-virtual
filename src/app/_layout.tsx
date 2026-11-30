@@ -7,7 +7,6 @@ import { useEffect, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { AreasSegurasDelMarco } from "@/compartido/ui/AreasSegurasDelMarco";
-import { AvisoNoDisponibleProvider } from "@/compartido/ui/AvisoNoDisponible";
 import { ToastProvider } from "@/compartido/ui/Toast";
 import { ArchivosDeFuentes, useColors, useColorScheme } from "@/compartido/constantes/theme";
 import { AuthProvider } from "@/compartido/sesion/AuthContext";
@@ -42,9 +41,7 @@ function Proveedores({ children }: { children: ReactNode }) {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AreasSegurasDelMarco>
         <AuthProvider>
-          <ToastProvider>
-            <AvisoNoDisponibleProvider>{children}</AvisoNoDisponibleProvider>
-          </ToastProvider>
+          <ToastProvider>{children}</ToastProvider>
         </AuthProvider>
       </AreasSegurasDelMarco>
     </GestureHandlerRootView>
