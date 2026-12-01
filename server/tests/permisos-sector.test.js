@@ -122,7 +122,7 @@ describe('permisos por rol y por sector', () => {
       ['GET', '/api/mesas', null, [401, 403, 200, 200]],
       ['GET', `/api/mesas/${INEXISTENTE}`, null, [401, 403, 404, 404]],
       ['POST', '/api/mesas', {}, [401, 403, 403, 400]],
-      ['PATCH', `/api/mesas/${INEXISTENTE}`, {}, [401, 403, 403, 404]],
+      ['PATCH', `/api/mesas/${INEXISTENTE}`, {}, [401, 403, 404, 404]],
       ['DELETE', `/api/mesas/${INEXISTENTE}`, null, [401, 403, 403, 404]],
       ['GET', '/api/tramites/publicados', null, [200, 200, 200, 200]],
       ['GET', '/api/tramites', null, [401, 403, 200, 200]],
@@ -265,15 +265,15 @@ describe('permisos por rol y por sector', () => {
       assert.ok((await pedir('GET', '/api/tramites/publicados', { como: 'anonimo' })).json.some((x) => x.id === t.publicadoA.id));
     });
 
-    it('el horario es de la mesa de entrada: el empleado no lo corrige (403), el superusuario sí', async () => {
+    it('el horario es de la mesa de entrada: el empleado lo corrige en una mesa de su sector, no en una de otro (404)', async () => {
       const mesa = await prisma.mesaEntrada.create({ data: { nombre: `Mesa ${SUFIJO}`, horario: '7 a 13', sectorId: s.A.id } });
       try {
-        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'empleado', cuerpo: { horario: '8 a 14' } })).status, 403);
+        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'empleadoB', cuerpo: { horario: '8 a 14' } })).status, 404);
         // El trámite no tiene campo horario: se descarta en silencio.
         assert.equal((await pedir('PATCH', `/api/tramites/${t.borradorA.id}`, { como: 'empleado', cuerpo: { horario: '8 a 14' } })).status, 200);
         assert.equal((await prisma.mesaEntrada.findUnique({ where: { id: mesa.id } })).horario, '7 a 13');
 
-        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'superusuario', cuerpo: { horario: '8 a 14' } })).status, 200);
+        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'empleado', cuerpo: { horario: '8 a 14' } })).status, 200);
         assert.equal((await prisma.mesaEntrada.findUnique({ where: { id: mesa.id } })).horario, '8 a 14');
       } finally {
         await prisma.mesaEntrada.delete({ where: { id: mesa.id } });

@@ -444,7 +444,8 @@ probado por HTTP en `tests/permisos-sector.test.js`.
 | `GET /api/sectores`, `GET /api/sectores/:id` | 401 | 403 | ✔ (todos) | ✔ |
 | `POST/PATCH/DELETE /api/sectores…` | 401 | 403 | 403 | ✔ |
 | `GET /api/mesas`, `GET /api/mesas/:id` | 401 | 403 | ✔ (todas) | ✔ |
-| `POST/PATCH/DELETE /api/mesas…` | 401 | 403 | 403 | ✔ |
+| `POST/DELETE /api/mesas…` | 401 | 403 | 403 | ✔ |
+| `PATCH /api/mesas/:id` | 401 | 403 | ✔ solo `horario`, `telefono` y `email` de una mesa de su sector; ajena, compartida entre sectores, general, sin sector o inexistente 404 | ✔ todo |
 | `GET /api/tramites/publicados` | ✔ | ✔ | ✔ | ✔ |
 | `GET /api/tramites` | 401 | 403 | ✔ publicados de todos + borradores propios | ✔ todos |
 | `GET /api/tramites/:id` | 401 | 403 | ✔ propio o publicado; borrador ajeno 404 | ✔ |
@@ -474,10 +475,10 @@ probado por HTTP en `tests/permisos-sector.test.js`.
   publica o despublica.
 - **Editar un trámite publicado no lo despublica:** sigue `publicado: true` y el cambio se ve
   enseguida, sin pasar de nuevo por el superusuario.
-- **El horario no es del trámite sino de la mesa de entrada** (`MesaEntrada.horario`), y editar
-  mesas es solo del superusuario: un empleado no puede corregir un horario (403). Lo que sí
-  puede es cambiar qué mesas de su sector tiene asociadas el trámite (`mesaIds`). Un `horario`
-  en el cuerpo de `PATCH /api/tramites/:id` se descarta en silencio.
+- **El horario no es del trámite sino de la mesa de entrada** (`MesaEntrada.horario`). Un
+  empleado lo corrige con `PATCH /api/mesas/:id` en las mesas de su sector (ver
+  [Mesas de entrada](#mesas-de-entrada)). Un `horario` en el cuerpo de `PATCH /api/tramites/:id`
+  se descarta en silencio.
 - Los importadores del catálogo son scripts de consola (`npm run …`), no rutas de la API.
 
 ## Errores
@@ -677,10 +678,39 @@ arrancar en este modo el server lo avisa en el log.
 |---|---|---|---|
 | GET | `/api/mesas`, `/api/mesas/:id` | SU, ADM | Incluyen `sector: { id, nombre }` |
 | POST | `/api/mesas` | SU | `{ nombre, direccion?, localidad?, horario?, esGeneral?, sectorId? }` → 201 `{ mensaje, mesa }` |
-| PATCH | `/api/mesas/:id` | SU | Parcial → `{ mensaje, mesa }` |
+| PATCH | `/api/mesas/:id` | SU, ADM (ver abajo) | Parcial → `{ mensaje, mesa }` |
 | DELETE | `/api/mesas/:id` | SU | `{ mensaje }`. 409 si tiene trámites |
 
 Una mesa con `esGeneral: true` sirve para cualquier trámite; si no, solo para los de su sector.
+
+**Edición por el empleado.** Un ADM puede editar solo `horario`, `telefono` y `email`, y solo
+en una mesa **de su sector**, **no general** y cuyos trámites sean **todos de ese sector**.
+`nombre`, `direccion`, `localidad`, `sectorId` y `esGeneral` se descartan en silencio (son del
+SU). Cualquier otra mesa (de otro sector, compartida con trámites de otro sector, general, sin
+sector o inexistente) responde 404 `{ "error": "Mesa de entrada no encontrada." }`, antes de
+validar el cuerpo. El SU sigue editando cualquier mesa y cualquier campo.
+
+```json
+{ "horario": "Lunes a viernes de 8 a 14", "telefono": "(54) 0370 - 4426000 / Int. 268", "email": "mesa@formosa.gob.ar" }
+```
+
+Validación (SU y ADM, también al crear), 400 con el primer error:
+
+| Campo | Regla | Error |
+|---|---|---|
+| `horario` | No vacío, hasta 150 caracteres, con al menos un número | `El horario no puede quedar vacío.`, `El horario no puede superar los 150 caracteres.`, `El horario tiene que incluir al menos una hora (por ejemplo, "Lunes a viernes de 7 a 13").` |
+| `telefono` | No vacío, hasta 80 caracteres, al menos 6 dígitos; números, letras, espacios y `+ ( ) - / . : ,` | `El teléfono no puede quedar vacío.`, `El teléfono no puede superar los 80 caracteres.`, `El teléfono tiene que tener al menos 6 dígitos.`, `El teléfono solo puede tener números, letras, espacios y los signos + ( ) - / . : ,` |
+| `email` | No vacío, hasta 120 caracteres, formato de email | `El email no puede quedar vacío.`, `El email no puede superar los 120 caracteres.`, `El email no es válido.` |
+
+Los tres pasan antes por la misma limpieza que el resto del texto cargado a mano (se quitan
+etiquetas HTML y caracteres invisibles, y se rechaza una frase con forma de instrucción para el
+asistente). Todo lo que trae hoy el catálogo importado cumple estas reglas.
+
+**El chat da el dato nuevo enseguida.** Editar una mesa vacía la caché de respuestas del chat y
+sube la versión del catálogo: los demás procesos la ven en hasta `CACHE_CHEQUEO_MS` (5 s). No
+hace falta reindexar: los datos de las mesas no entran en el embedding ni en `search_vector`
+(solo nombre, descripción y, en el embedding, organismo, costo, requisitos e información
+adicional); el chat los lee de la base en cada consulta.
 
 ### Trámites
 
@@ -1429,6 +1459,7 @@ Cambios visibles para el front desde la auditoría del 30-10-2026 (commit `89b8b
 - **Documentos como enlace:** `POST /api/tramites/:id/documentos` acepta también JSON `{ nombre, urlExterna }`; nuevo `PATCH /api/tramites/:id/documentos/:docId`; el listado trae `urlExterna` (`null` en un archivo) y `descargar` devuelve `{ url, externa }`. Un enlace tiene `tipo` `null`.
 - **Modelo del chat:** nuevos `GET /api/admin/modelos-chat`, `PUT /api/admin/modelos-chat/activo` y `GET /api/admin/modelos-chat/auditoria`, solo para el superusuario (ver [Modelo del chat](#modelo-del-chat-superusuario)). El chat no cambia de contrato.
 - **Permisos por sector (25-11-2026):** editar, borrar o gestionar documentos de un trámite de otro sector responde 404 `Trámite no encontrado.` (antes 403 `No tenés asignado el sector de este trámite.`). Las métricas de un ADM quedan siempre en sus sectores: `por-tramite` sin `alcance` ya no trae los de otros sectores y `sin-respuesta` sale `[]` (ver [Métricas](#métricas-historial-y-calificaciones)). Nuevos `GET /api/metricas/calificaciones` y `GET /api/metricas/resumen`; `desde`, `hasta` y `sectorId` en las métricas y `sectorId` en `/api/consultas/calificaciones`. Para el SU sin filtros no cambia nada.
+- **Mesas editables por el empleado (01-12-2026):** `PATCH /api/mesas/:id` acepta un ADM, solo con `horario`, `telefono` y `email` y en las mesas de su sector que no comparte con otro (antes 403; ahora 404 si no le corresponde). `horario`, `telefono` y `email` se validan también para el SU: horario con un número y hasta 150 caracteres, teléfono con al menos 6 dígitos y hasta 80, email con formato y hasta 120 (ver [Mesas de entrada](#mesas-de-entrada)).
 - **Calificaciones sin textos para el empleado (01-12-2026):** en `GET /api/consultas/calificaciones` cada item de un ADM es `{ id, fecha, calificacion, motivoCalificacion, tramite: { id, nombre } }`, sin `textoConsulta`, `respuesta` ni `topico`. El `resumen` no cambia. Para el SU no cambia nada.
 - **Padrón (01-12-2026):** una respuesta del padrón que no se puede interpretar responde 503 (antes 422). Nuevo `PADRON_MODO=desactivado`, solo para desarrollo y demos: `nombre` y `apellido` obligatorios con cualquier género (ver [Modo del padrón](#modo-del-padrón)).
 - **Quejas para el empleado (01-12-2026):** `GET /api/metricas/calificaciones` con un ADM devuelve `{ porTramite: [{ tramiteId, nombre, noUtiles, porMotivo, sinMotivo }] }`, solo trámites con quejas y sin porcentajes (ver [Métricas](#métricas-historial-y-calificaciones)). Para el SU no cambia nada.
@@ -1744,7 +1775,7 @@ fallidos que no cortan, `--dry-run` y despublicación), el reindexado en lotes c
 un trámite, la versión del catálogo y los documentos con archivo o enlace (R2 y la firma
 simulados: alta, edición, descarga, borrado y que el chat los nombre sin la URL).
 
-`esquema.test.js`, `login.test.js`, `registro.test.js`, `padron-modos.test.js`, `calificar.test.js`,
+`esquema.test.js`, `login.test.js`, `registro.test.js`, `padron-modos.test.js`, `mesas-empleado.test.js`, `calificar.test.js`,
 `historial-consultas.test.js`, `calificaciones.test.js`, `quejas-empleado.test.js`, `catalogo.test.js`, `chat.test.js`,
 `importacion.test.js`, `reindexado.test.js`, `version-catalogo.test.js` y `documentos.test.js`
 usan la base de los tests (la temporal, salvo `test:real`): crean sus propios datos (usuarios con

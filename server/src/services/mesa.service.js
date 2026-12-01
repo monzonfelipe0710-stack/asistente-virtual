@@ -39,6 +39,14 @@ export const contarTramitesDeMesa = async (id) => {
   return prisma.tramiteMesa.count({ where: { mesaId: id } });
 };
 
+// La que un empleado de su sector puede editar: con sector, no general y sin trámites de otro sector.
+export const mesaDeUnSoloSector = async (id) => {
+  const mesa = await prisma.mesaEntrada.findUnique({ where: { id } });
+  if (!mesa || mesa.sectorId === null || mesa.esGeneral) return null;
+  const deOtroSector = await prisma.tramiteMesa.count({ where: { mesaId: id, tramite: { sectorId: { not: mesa.sectorId } } } });
+  return deOtroSector === 0 ? mesa : null;
+};
+
 export const mesasValidasParaSector = async (mesaIds, sectorId) => {
   const ids = [...new Set(mesaIds)];
   if (ids.length === 0) return true;
