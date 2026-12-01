@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../config/prisma.js';
 import * as cache from './cache.service.js';
 import { normalizarNombre } from '../utils/texto.js';
@@ -28,12 +29,13 @@ export const mezclaEstable = (id) => Math.imul(id ^ 0x9e3779b9, 0x85ebca6b) >>> 
 // Primero los más consultados; con las mismas consultas, en el orden de la mezcla estable.
 const porRepresentatividad = (a, b) => b.consultas - a.consultas || mezclaEstable(a.id) - mezclaEstable(b.id);
 
-export const leerPublicados = () => prisma.$queryRaw`
+// `sectorIds` acota a esos sectores (lo usan los tests para no depender del resto de la base).
+export const leerPublicados = ({ sectorIds } = {}) => prisma.$queryRaw`
   SELECT t.id, t.nombre, t.sector_id AS "sectorId", s.nombre AS sector, count(c.id)::int AS consultas
   FROM tramites t
   JOIN sectores s ON s.id = t.sector_id
   LEFT JOIN consultas c ON c.tramite_id = t.id AND c.encontrado AND c.tipo = 'respuesta'
-  WHERE t.publicado
+  WHERE t.publicado ${sectorIds ? Prisma.sql`AND t.sector_id = ANY(${sectorIds})` : Prisma.empty}
   GROUP BY t.id, s.nombre
 `;
 
