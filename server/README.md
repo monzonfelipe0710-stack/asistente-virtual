@@ -1261,6 +1261,14 @@ alcance y mismo `?sectorId=` que las métricas. Query, todo opcional:
 }
 ```
 
+- **Un ADM no recibe textos:** sus items traen solo el trámite, el motivo, la calificación y la
+  fecha (y el `id` de la consulta, para usarlo de clave), sin `textoConsulta`, `respuesta` ni
+  `topico`. El ejemplo de arriba es el de un SU. El `resumen` es el mismo para los dos.
+
+  ```json
+  { "id": 417, "fecha": "2026-10-30T14:05:40.000Z", "calificacion": 0, "motivoCalificacion": "No era lo que buscaba", "tramite": { "id": 19, "nombre": "Licencia por maternidad" } }
+  ```
+
 - El `resumen` se calcula sobre **todos** los filtros (incluido `calificacion`), no solo sobre la página. `total` es el mismo número arriba y en el resumen.
 - `satisfaccion` = útiles / total × 100, con un decimal. `null` si no hay calificaciones.
 - `porMotivo` cuenta los motivos de las no útiles: siempre los cuatro predefinidos en ese orden y `Otro motivo` al final, aunque sean 0. Se comparan recortados y sin distinguir mayúsculas (los acentos sí cuentan); cualquier otro texto va a `Otro motivo`.
@@ -1383,6 +1391,7 @@ Cambios visibles para el front desde la auditoría del 30-10-2026 (commit `89b8b
 - **Documentos como enlace:** `POST /api/tramites/:id/documentos` acepta también JSON `{ nombre, urlExterna }`; nuevo `PATCH /api/tramites/:id/documentos/:docId`; el listado trae `urlExterna` (`null` en un archivo) y `descargar` devuelve `{ url, externa }`. Un enlace tiene `tipo` `null`.
 - **Modelo del chat:** nuevos `GET /api/admin/modelos-chat`, `PUT /api/admin/modelos-chat/activo` y `GET /api/admin/modelos-chat/auditoria`, solo para el superusuario (ver [Modelo del chat](#modelo-del-chat-superusuario)). El chat no cambia de contrato.
 - **Permisos por sector (25-11-2026):** editar, borrar o gestionar documentos de un trámite de otro sector responde 404 `Trámite no encontrado.` (antes 403 `No tenés asignado el sector de este trámite.`). Las métricas de un ADM quedan siempre en sus sectores: `por-tramite` sin `alcance` ya no trae los de otros sectores y `sin-respuesta` sale `[]` (ver [Métricas](#métricas-historial-y-calificaciones)). Nuevos `GET /api/metricas/calificaciones` y `GET /api/metricas/resumen`; `desde`, `hasta` y `sectorId` en las métricas y `sectorId` en `/api/consultas/calificaciones`. Para el SU sin filtros no cambia nada.
+- **Calificaciones sin textos para el empleado (01-12-2026):** en `GET /api/consultas/calificaciones` cada item de un ADM es `{ id, fecha, calificacion, motivoCalificacion, tramite: { id, nombre } }`, sin `textoConsulta`, `respuesta` ni `topico`. El `resumen` no cambia. Para el SU no cambia nada.
 - **Quejas para el empleado (01-12-2026):** `GET /api/metricas/calificaciones` con un ADM devuelve `{ porTramite: [{ tramiteId, nombre, noUtiles, porMotivo, sinMotivo }] }`, solo trámites con quejas y sin porcentajes (ver [Métricas](#métricas-historial-y-calificaciones)). Para el SU no cambia nada.
 - **Aclaración por jurisdicción o localidad:** con trámites del mismo nombre en distintos organismos, `POST /api/chat` y el evento `fin` pueden traer `tipo`/`tipoRespuesta` `aclaracion` con `opciones: [{ id, nombre, jurisdiccion, localidad }]`. Conviene que el front muestre las opciones y mande su `nombre` (o el historial en `mensajes`): con solo "Clorinda" como `pregunta`, sin historial, no se sabe de qué trámite se habla.
 
