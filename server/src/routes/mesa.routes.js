@@ -13,9 +13,9 @@ router.param('id', validarId('Mesa no encontrada.'));
 router.get('/', autenticar, autorizar('SUPERUSUARIO', 'ADMINISTRADOR'), asyncHandler(mesaController.listar));
 router.get('/:id', autenticar, autorizar('SUPERUSUARIO', 'ADMINISTRADOR'), asyncHandler(mesaController.obtener));
 
-// Gestión: solo el supervisor.
+// Gestión: solo el supervisor. El empleado edita horario, teléfono y email de las mesas de su sector.
 router.post('/', autenticar, autorizar('SUPERUSUARIO'), asyncHandler(mesaController.crear));
-router.patch('/:id', autenticar, autorizar('SUPERUSUARIO'), asyncHandler(mesaController.actualizar));
+router.patch('/:id', autenticar, autorizar('SUPERUSUARIO', 'ADMINISTRADOR'), asyncHandler(mesaController.actualizar));
 router.delete('/:id', autenticar, autorizar('SUPERUSUARIO'), asyncHandler(mesaController.eliminar));
 
 export default router;

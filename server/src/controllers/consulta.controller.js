@@ -93,7 +93,8 @@ export const calificar = async (req, res) => {
 // req.sectorIds lo fija alcanceSectores: el ADM ve los trámites de sus sectores.
 export const calificaciones = async (req, res) => {
   const filtros = filtroCalificacionesSchema.parse(req.query);
-  res.json(await consultaService.listarCalificaciones({ ...filtros, sectorIds: req.sectorIds }));
+  const vistaEmpleado = req.usuario.rol !== 'SUPERUSUARIO';
+  res.json(await consultaService.listarCalificaciones({ ...filtros, sectorIds: req.sectorIds, vistaEmpleado }));
 };
 
 export const quitarDelHistorial = async (req, res) => {

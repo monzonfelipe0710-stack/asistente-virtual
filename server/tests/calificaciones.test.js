@@ -148,12 +148,25 @@ describe('calificaciones de consultas', () => {
     assert.deepEqual(resumen.porMotivo.at(-1), { motivo: 'Otro motivo', cantidad: 1 });
   });
 
-  it('cada item trae solo los campos públicos, sin usuarioId ni calificarToken', async () => {
-    const [item] = (await llamar(admA, { tramiteId: String(tramiteA.id), limit: '1' })).items;
+  it('al SU cada item le trae los textos, sin usuarioId ni calificarToken', async () => {
+    const [item] = (await llamar(su, { tramiteId: String(tramiteA.id), limit: '1' })).items;
     assert.deepEqual(Object.keys(item).sort(), [
       'calificacion', 'fecha', 'id', 'motivoCalificacion', 'respuesta', 'textoConsulta', 'topico', 'tramiteId',
     ]);
     assert.equal(item.respuesta, 'respuesta a6');
+  });
+
+  it('al empleado cada item le trae solo trámite, motivo, calificación y fecha, sin textos', async () => {
+    const r = await llamar(admA, { calificacion: '0' });
+    assert.deepEqual(r.items[0], {
+      id: consultas.a6.id, fecha: consultas.a6.fecha, calificacion: 0, motivoCalificacion: null,
+      tramite: { id: tramiteA.id, nombre: tramiteA.nombre },
+    });
+    assert.equal(r.items[2].motivoCalificacion, 'NO ERA LO QUE BUSCABA');
+    const texto = JSON.stringify(r);
+    for (const dato of ['consulta a', 'respuesta a', 'textoConsulta', 'usuarioId', 'calificarToken']) {
+      assert.ok(!texto.includes(dato), dato);
+    }
   });
 
   it('un ADM de otro sector no ve nada ajeno, ni filtrando por ese trámite', async () => {

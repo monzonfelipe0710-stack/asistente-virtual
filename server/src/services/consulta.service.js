@@ -98,8 +98,17 @@ const armarResumen = async (where) => {
   };
 };
 
+const CAMPOS_ITEM = {
+  id: true, fecha: true, textoConsulta: true, respuesta: true,
+  calificacion: true, motivoCalificacion: true, topico: true, tramiteId: true,
+};
+// Para el empleado: sin textos de consulta ni de respuesta.
+const CAMPOS_ITEM_EMPLEADO = {
+  id: true, fecha: true, calificacion: true, motivoCalificacion: true, tramite: { select: { id: true, nombre: true } },
+};
+
 // sectorIds null = sin restricción (SU). Nunca se devuelven usuarioId ni calificarToken.
-export const listarCalificaciones = async ({ page, limit, ...filtros }) => {
+export const listarCalificaciones = async ({ page, limit, vistaEmpleado = false, ...filtros }) => {
   const where = whereCalificadas(filtros);
 
   const [resumen, items] = await Promise.all([
@@ -109,10 +118,7 @@ export const listarCalificaciones = async ({ page, limit, ...filtros }) => {
       orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
       take: limit,
-      select: {
-        id: true, fecha: true, textoConsulta: true, respuesta: true,
-        calificacion: true, motivoCalificacion: true, topico: true, tramiteId: true,
-      },
+      select: vistaEmpleado ? CAMPOS_ITEM_EMPLEADO : CAMPOS_ITEM,
     }),
   ]);
 
@@ -150,6 +156,32 @@ export const resumenCalificaciones = async (filtros) => {
     promedio: resumen.total > 0 ? Math.round((resumen.utiles * 1000) / resumen.total) / 1000 : null,
     porTramite,
   };
+};
+
+// Vista del empleado: solo cantidades de "no útil" por trámite, sin porcentajes ni textos.
+export const quejasPorTramite = async (filtros) => {
+  const grupos = await prisma.consulta.groupBy({
+    by: ['tramiteId', 'motivoCalificacion'],
+    where: whereCalificadas({ ...filtros, calificacion: 0 }),
+    _count: { _all: true },
+  });
+
+  const porId = new Map();
+  for (const g of grupos) {
+    if (g.tramiteId === null) continue;
+    porId.set(g.tramiteId, [...(porId.get(g.tramiteId) ?? []), g]);
+  }
+  const tramites = await prisma.tramite.findMany({ where: { id: { in: [...porId.keys()] } }, select: { id: true, nombre: true } });
+  const nombres = new Map(tramites.map((t) => [t.id, t.nombre]));
+
+  const porTramite = [...porId].map(([tramiteId, deTramite]) => ({
+    tramiteId,
+    nombre: nombres.get(tramiteId) ?? null,
+    noUtiles: deTramite.reduce((acc, g) => acc + g._count._all, 0),
+    ...agruparMotivos(deTramite),
+  }));
+  porTramite.sort((a, b) => b.noUtiles - a.noUtiles || a.tramiteId - b.tramiteId);
+  return { porTramite };
 };
 
 // Solo califica si todavía no tiene calificación: dos pedidos simultáneos no se pisan.
