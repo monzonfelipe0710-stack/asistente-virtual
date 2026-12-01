@@ -2,6 +2,7 @@ import Anthropic, { APIError, APIConnectionError, APIConnectionTimeoutError } fr
 import { fetchConEsperaAcotada } from '../../config/openai.js';
 import { ErrorProveedorIA } from './errores.js';
 import { crearInactividad, incompleta, maxTokensDe, maxTokensDeTipeo, negativa, tiemposDe } from './comun.js';
+import perfilHaiku55 from './anthropic/claude-haiku-5-5.js';
 
 let cliente = null;
 const clienteAnthropic = () => (cliente ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, fetch: fetchConEsperaAcotada }));
@@ -36,22 +37,10 @@ const comoFalla = (err, signal, operacion) => {
   return new ErrorProveedorIA(describir(err), { operacion, original: err, ...clasificar(err) });
 };
 
-// Perfil por modelo de la API: lo particular de cada uno. La configuración sale de
-// ANTHROPIC_CONFIGURACION_CHAT (fuera de producción, para evaluar), de parametros.configuracion o
-// del perfil, y pisa thinking, effort y maxTokens de los parámetros.
-// Haiku 5.5 (docs de Anthropic, 25-11-2026): piensa por defecto con effort medium; thinking disabled
-// solo hasta effort high; temperature, top_p y top_k dan 400.
-const PERFILES = {
-  'claude-haiku-5-5': {
-    porDefecto: 'sin-razonamiento',
-    configuraciones: {
-      'sin-razonamiento': { thinking: { type: 'disabled' }, effort: 'low' },
-      'razonamiento-bajo': { thinking: { type: 'adaptive' }, effort: 'low', maxTokens: 4000 },
-    },
-    // El tope del tipeo es justo para el texto corregido: con pensamiento se lo comería.
-    tipeo: { thinking: { type: 'disabled' }, effort: 'low' },
-  },
-};
+// Perfil por modelo de la API (uno por archivo en ./anthropic/): lo particular de cada uno. La
+// configuración sale de ANTHROPIC_CONFIGURACION_CHAT (fuera de producción, para evaluar), de
+// parametros.configuracion o del perfil, y pisa thinking, effort y maxTokens de los parámetros.
+const PERFILES = Object.fromEntries([perfilHaiku55].map((p) => [p.modeloApi, p]));
 
 const configuracionDe = (modelo, operacion) => {
   const perfil = PERFILES[modelo.modeloApi];

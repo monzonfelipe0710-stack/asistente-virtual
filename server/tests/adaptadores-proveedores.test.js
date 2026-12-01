@@ -153,6 +153,30 @@ describe('Anthropic', () => {
     beforeEach(() => delete process.env.ANTHROPIC_CONFIGURACION_CHAT);
     after(() => delete process.env.ANTHROPIC_CONFIGURACION_CHAT);
 
+    it('sale de su archivo en la carpeta del adaptador: cada configuración y el tipeo van como los define', async () => {
+      const { default: perfil } = await import('../src/core/ai/anthropic/claude-haiku-5-5.js');
+      assert.equal(perfil.modeloApi, CLAUDE.modeloApi);
+      assert.ok(perfil.configuraciones[perfil.porDefecto], 'la configuración por defecto existe');
+      for (const [nombre, config] of Object.entries(perfil.configuraciones)) {
+        pedidosAnthropic = [];
+        process.env.ANTHROPIC_CONFIGURACION_CHAT = nombre;
+        await ia.generarRespuesta(pedido(CLAUDE));
+        const { cuerpo } = pedidosAnthropic[0];
+        assert.deepEqual(cuerpo.thinking, config.thinking, nombre);
+        assert.equal(cuerpo.output_config.effort, config.effort, nombre);
+        assert.equal(cuerpo.max_tokens, config.maxTokens ?? 1500, nombre);
+        assert.equal(cuerpo.system, 'Sos un asistente.', nombre);
+      }
+      delete process.env.ANTHROPIC_CONFIGURACION_CHAT;
+      pedidosAnthropic = [];
+      await ia.generarRespuesta(pedido(CLAUDE));
+      assert.deepEqual(pedidosAnthropic[0].cuerpo.thinking, perfil.configuraciones[perfil.porDefecto].thinking);
+      pedidosAnthropic = [];
+      await ia.corregirTexto({ instruccionSistema: 'Corregí.', texto: 'pasaporet', timeout: 3000, modelo: CLAUDE });
+      assert.deepEqual(pedidosAnthropic[0].cuerpo.thinking, perfil.tipeo.thinking);
+      assert.deepEqual(pedidosAnthropic[0].cuerpo.output_config, { effort: perfil.tipeo.effort });
+    });
+
     it('razonamiento-bajo: pensamiento adaptativo, effort low y tope con margen, elegido por el entorno o los parámetros', async () => {
       process.env.ANTHROPIC_CONFIGURACION_CHAT = 'razonamiento-bajo';
       await ia.generarRespuesta(pedido(CLAUDE));
