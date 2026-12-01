@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { modoPadron } from './src/config/padron.js';
 
 // Falla temprano y con un mensaje claro en vez de romper en el primer login.
 const requeridas = [
@@ -12,8 +13,16 @@ const requeridas = [
   'FRONTEND_URL',
   'SMTP_USER',
   'SMTP_PASS',
-  'TURNOS_URL',
 ];
+
+let modo;
+try {
+  modo = modoPadron();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+if (modo === 'obligatorio') requeridas.push('TURNOS_URL');
 const faltantes = requeridas.filter((v) => !process.env[v]);
 
 if (faltantes.length > 0) {
@@ -31,4 +40,5 @@ const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, ()=> {
   console.log(`Servidor escuchando en http://localhost:${PORT}`);
+  if (modo === 'desactivado') console.warn('PADRON_MODO=desactivado: el registro no verifica la identidad. Solo para desarrollo y demos.');
 });

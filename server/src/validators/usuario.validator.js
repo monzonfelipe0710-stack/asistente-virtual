@@ -25,18 +25,22 @@ const registroBase = {
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.'),
 };
 
-const textoObligatorio = (mensaje) => z.string(mensaje).trim().min(1, mensaje);
+const parteDelNombre = (campo) => {
+  const obligatorio = `El ${campo} es obligatorio.`;
+  return z.string(obligatorio).trim()
+    .min(1, obligatorio)
+    .max(60, `El ${campo} no puede superar los 60 caracteres.`)
+    .regex(/^\p{L}[\p{L}\p{M}'’ .-]*$/u, `El ${campo} solo puede tener letras, espacios, apóstrofos, puntos y guiones.`);
+};
+
+// Con X siempre; con PADRON_MODO=desactivado, para cualquier género (no hay padrón del que sacarlos).
+export const nombreYApellidoSchema = z.object({ nombre: parteDelNombre('nombre'), apellido: parteDelNombre('apellido') });
 
 export const registroCiudadanoSchema = z.discriminatedUnion(
   'genero',
   [
     z.object({ ...registroBase, genero: z.enum(GENEROS_PADRON) }),
-    z.object({
-      ...registroBase,
-      genero: z.literal('X'),
-      nombre: textoObligatorio('El nombre es obligatorio.'),
-      apellido: textoObligatorio('El apellido es obligatorio.'),
-    }),
+    z.object({ ...registroBase, genero: z.literal('X'), ...nombreYApellidoSchema.shape }),
   ],
   { error: (issue) => (issue.code === 'invalid_union' ? `El género debe ser uno de: ${GENEROS.join(', ')}` : undefined) },
 );

@@ -80,7 +80,8 @@ obligatorias al arrancar y, si falta alguna, termina nombrándolas.
 | `R2_ACCOUNT_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | sí | Cloudflare R2 para los documentos |
 | `SMTP_USER`, `SMTP_PASS` | sí | Cuenta de Gmail que manda el correo de recuperación |
 | `FRONTEND_URL` | sí | Base del link de recuperación cuando el pedido no viene de un origen de `CORS_ORIGIN` |
-| `TURNOS_URL` | sí | Servicio del padrón para verificar a los ciudadanos |
+| `TURNOS_URL` | sí, salvo con `PADRON_MODO=desactivado` | Servicio del padrón para verificar a los ciudadanos |
+| `PADRON_MODO` | no | `obligatorio` (default) o `desactivado`. Otro valor no deja arrancar el server. Ver [Modo del padrón](#modo-del-padrón) |
 | `PORT` | no | Puerto HTTP. Default `3000` |
 | `JWT_EXPIRES_IN` | no | Vigencia del token. Default `2h` |
 | `CORS_ORIGIN` | no | Orígenes permitidos, separados por coma. Default `http://localhost:5173` |
@@ -594,7 +595,8 @@ de restablecer la contraseña por correo. `passwordActual` incorrecta → 400.
 
 `POST /api/usuarios/registro-ciudadano`, público, 5 por hora por IP. `dni` de 7 u 8 dígitos
 (string), `password` de al menos 8 caracteres. La cuenta queda `APROBADO` y puede iniciar
-sesión enseguida. **Se guarda el nombre y apellido del padrón, nunca el tipeado.**
+sesión enseguida. **Se guarda el nombre y apellido del padrón, nunca el tipeado** (salvo con
+`PADRON_MODO=desactivado`, ver [Modo del padrón](#modo-del-padrón)).
 
 | `genero` | Body | Verificación |
 |---|---|---|
@@ -621,8 +623,44 @@ Respuesta 201:
 | 409 | `Ya existe una cuenta registrada con ese correo.` | Email ya usado |
 | 409 | `Ya existe una cuenta registrada con ese DNI.` | DNI ya usado, **con cualquier género**: el DNI es único |
 | 422 | `No pudimos verificar tus datos en el padrón. Revisá el DNI y el sexo.` | El padrón no tiene a la persona con ese sexo o, con X, ni con M ni con F, o el nombre y apellido no coinciden. Mismo mensaje en todos los casos |
-| 503 | `No pudimos verificar tu identidad ahora mismo porque el servicio de padrón no está disponible. Probá de nuevo en unos minutos.` | El padrón no responde o responde con error |
+| 503 | `No pudimos verificar tu identidad ahora mismo porque el servicio de padrón no está disponible. Probá de nuevo en unos minutos.` | El padrón no responde, responde con error o con algo que no se puede interpretar (ver abajo) |
 | 429 | `Demasiadas solicitudes de registro. Probá de nuevo más tarde.` | Más de 5 registros por hora desde la misma IP |
+
+Con `nombre` o `apellido` inválidos (con X siempre; con `PADRON_MODO=desactivado`, con cualquier
+género) el 400 es `El nombre no puede superar los 60 caracteres.` o `El nombre solo puede tener
+letras, espacios, apóstrofos, puntos y guiones.` (ídem con `apellido`). Tienen que empezar con
+una letra.
+
+**Fallas del padrón.** Solo un `<result>` con `resultid` es una respuesta: `done` con nombre es la
+persona; `done` con `SIN DATOS` o `.`, u otro `resultid`, es "no encontrada" (422). Todo lo demás
+es una falla de infraestructura (503) y se anota en el log una línea con el tipo, sin DNI ni
+nombre: `Registro: falla del padrón (<tipo>).`
+
+| Tipo | Cuándo |
+|---|---|
+| `sin_configurar` | Falta `TURNOS_URL` (solo posible si el server arrancó sin validarla, por ejemplo en los tests) |
+| `tiempo_agotado` | Sin respuesta en 10 s |
+| `red` | Error de conexión (DNS, conexión rechazada, TLS) |
+| `http_403` | Respondió 403: puede estar bloqueando nuestra IP |
+| `no_2xx` | Cualquier otro status fuera de 2xx |
+| `malformada` | HTML, vacía, sin `<result><resultid>`, o `done` sin el campo `nombre`. Antes esto se tomaba como "no encontrada" (422) |
+
+#### Modo del padrón
+
+`PADRON_MODO` decide si el registro consulta el padrón:
+
+| Modo | Qué hace | Cuándo usarlo |
+|---|---|---|
+| `obligatorio` (default) | Lo de arriba: verifica DNI y sexo contra el padrón y guarda su nombre y CUIL | **Producción**, siempre |
+| `desactivado` | No consulta el padrón. `nombre` y `apellido` son obligatorios con cualquier género y se guardan como vienen (sin espacios de más, `"Ana" + "Gómez"` → `"Ana Gómez"`); `cuil` queda `null`. `TURNOS_URL` deja de ser obligatoria al arrancar. Siguen las demás validaciones, los 409 y el límite de 5 por hora | **Solo desarrollo y demos**, por ejemplo si el padrón nos bloquea (403) |
+
+**Riesgo de `desactivado`:** nadie comprueba que el DNI sea de quien se registra. Cualquiera puede
+registrar un DNI ajeno con un nombre inventado: el titular después no puede registrarse (409, el
+DNI es único) y quien lo registró puede iniciar sesión con ese DNI. Las cuentas creadas así no se
+distinguen de las verificadas (no hay un campo para marcarlas, ver
+[Notas de diseño](#notas-de-diseño)), así que conviene usarlo contra una base de desarrollo o de
+demo, nunca contra la de producción, y al volver a `obligatorio` borrar las cuentas de prueba. Al
+arrancar en este modo el server lo avisa en el log.
 
 ### Sectores
 
@@ -1392,6 +1430,7 @@ Cambios visibles para el front desde la auditoría del 30-10-2026 (commit `89b8b
 - **Modelo del chat:** nuevos `GET /api/admin/modelos-chat`, `PUT /api/admin/modelos-chat/activo` y `GET /api/admin/modelos-chat/auditoria`, solo para el superusuario (ver [Modelo del chat](#modelo-del-chat-superusuario)). El chat no cambia de contrato.
 - **Permisos por sector (25-11-2026):** editar, borrar o gestionar documentos de un trámite de otro sector responde 404 `Trámite no encontrado.` (antes 403 `No tenés asignado el sector de este trámite.`). Las métricas de un ADM quedan siempre en sus sectores: `por-tramite` sin `alcance` ya no trae los de otros sectores y `sin-respuesta` sale `[]` (ver [Métricas](#métricas-historial-y-calificaciones)). Nuevos `GET /api/metricas/calificaciones` y `GET /api/metricas/resumen`; `desde`, `hasta` y `sectorId` en las métricas y `sectorId` en `/api/consultas/calificaciones`. Para el SU sin filtros no cambia nada.
 - **Calificaciones sin textos para el empleado (01-12-2026):** en `GET /api/consultas/calificaciones` cada item de un ADM es `{ id, fecha, calificacion, motivoCalificacion, tramite: { id, nombre } }`, sin `textoConsulta`, `respuesta` ni `topico`. El `resumen` no cambia. Para el SU no cambia nada.
+- **Padrón (01-12-2026):** una respuesta del padrón que no se puede interpretar responde 503 (antes 422). Nuevo `PADRON_MODO=desactivado`, solo para desarrollo y demos: `nombre` y `apellido` obligatorios con cualquier género (ver [Modo del padrón](#modo-del-padrón)).
 - **Quejas para el empleado (01-12-2026):** `GET /api/metricas/calificaciones` con un ADM devuelve `{ porTramite: [{ tramiteId, nombre, noUtiles, porMotivo, sinMotivo }] }`, solo trámites con quejas y sin porcentajes (ver [Métricas](#métricas-historial-y-calificaciones)). Para el SU no cambia nada.
 - **Aclaración por jurisdicción o localidad:** con trámites del mismo nombre en distintos organismos, `POST /api/chat` y el evento `fin` pueden traer `tipo`/`tipoRespuesta` `aclaracion` con `opciones: [{ id, nombre, jurisdiccion, localidad }]`. Conviene que el front muestre las opciones y mande su `nombre` (o el historial en `mensajes`): con solo "Clorinda" como `pregunta`, sin historial, no se sabe de qué trámite se habla.
 
@@ -1705,7 +1744,7 @@ fallidos que no cortan, `--dry-run` y despublicación), el reindexado en lotes c
 un trámite, la versión del catálogo y los documentos con archivo o enlace (R2 y la firma
 simulados: alta, edición, descarga, borrado y que el chat los nombre sin la URL).
 
-`esquema.test.js`, `login.test.js`, `registro.test.js`, `calificar.test.js`,
+`esquema.test.js`, `login.test.js`, `registro.test.js`, `padron-modos.test.js`, `calificar.test.js`,
 `historial-consultas.test.js`, `calificaciones.test.js`, `quejas-empleado.test.js`, `catalogo.test.js`, `chat.test.js`,
 `importacion.test.js`, `reindexado.test.js`, `version-catalogo.test.js` y `documentos.test.js`
 usan la base de los tests (la temporal, salvo `test:real`): crean sus propios datos (usuarios con
@@ -1837,6 +1876,22 @@ de revalidarla. Al modelo solo le llega el nombre del documento, nunca la URL.
 **El padrón se consulta con `node:https` y `insecureHTTPParser`.** El servicio responde
 encabezados que no cumplen HTTP/1.1 y `fetch` los rechaza. El parser permisivo se habilita
 solo en esa request.
+
+**Propuesta para después de la defensa: `identidadVerificada`.** Hoy toda cuenta de ciudadano
+se crea `APROBADO` y no queda registrado si pasó por el padrón; con `PADRON_MODO=desactivado`
+una cuenta sin verificar es igual a una verificada. La propuesta, que necesita una migración:
+
+- Campo `identidadVerificada Boolean @default(false) @map("identidad_verificada")` en `Usuario`.
+  La migración pone `true` en los ciudadanos que ya existen con `dni` (todos pasaron por el
+  padrón); empleados y superusuarios quedan en `false` y no se usa para ellos.
+- El registro con el padrón lo marca `true`; sin padrón, `false`.
+- Una cuenta sin verificar no inicia sesión por DNI (solo por email) y su DNI no bloquea al
+  titular: si después se registra alguien verificado con ese DNI, se le quita el DNI a la cuenta
+  sin verificar.
+- Con eso se podría sumar un modo `degradado` (sin padrón solo si falla la infraestructura, nunca
+  si responde que la persona no existe) apto para producción.
+- Hoy ninguna función exige una identidad verificada (no hay solicitudes de empleado: a los
+  empleados los crea el superusuario); lo único que se protege es el DNI.
 
 **`TRUST_PROXY` está apagado por defecto.** Detrás de un reverse proxy hay que activarlo,
 o el rate limiting ve siempre la IP del proxy. Activarlo sin proxy permite falsear la IP.

@@ -4,8 +4,10 @@ import {
   crearEmpleadoSchema,
   asignarSectoresSchema,
   registroCiudadanoSchema,
+  nombreYApellidoSchema,
   GENEROS_PADRON,
 } from "../validators/usuario.validator.js";
+import { modoPadron } from "../config/padron.js";
 import * as turnosService from "../services/turnos.service.js";
 import { coincideConPadron } from "../utils/nombres.js";
 
@@ -150,8 +152,14 @@ export const asignarSectores = async (req, res) => {
   res.json({ mensaje: "Sectores actualizados.", sectores });
 };
 
+// Una cuenta registrada sin padrón no se distingue de una verificada (falta el campo
+// identidadVerificada, ver README): por eso "desactivado" es solo para desarrollo y demos.
+const personaSinPadron = ({ nombre, apellido }) => ({ nombreCompleto: `${nombre} ${apellido}`, cuil: null });
+
 export const registrarCiudadano = async (req, res) => {
   const datos = registroCiudadanoSchema.parse(req.body);
+  const sinPadron = modoPadron() === "desactivado";
+  const tipeado = sinPadron ? nombreYApellidoSchema.parse(req.body) : null;
 
   if (await usuarioService.buscarPorEmail(datos.email)) {
     const error = new Error("Ya existe una cuenta registrada con ese correo.");
@@ -167,8 +175,9 @@ export const registrarCiudadano = async (req, res) => {
 
   let persona;
   try {
-    persona = await buscarEnPadron(datos);
-  } catch {
+    persona = sinPadron ? personaSinPadron(tipeado) : await buscarEnPadron(datos);
+  } catch (err) {
+    console.error(`Registro: falla del padrón (${err.tipo ?? "desconocida"}).`);
     const error = new Error(
       "No pudimos verificar tu identidad ahora mismo porque el servicio de padrón no está disponible. Probá de nuevo en unos minutos.",
     );
@@ -184,7 +193,7 @@ export const registrarCiudadano = async (req, res) => {
     throw error;
   }
 
-  // Se guarda el nombre del padrón, no el tipeado.
+  // Con el padrón, se guarda su nombre y no el tipeado.
   const usuario = await usuarioService.registrarCiudadano({
     dni: datos.dni,
     genero: datos.genero,
