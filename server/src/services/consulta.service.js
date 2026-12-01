@@ -152,6 +152,32 @@ export const resumenCalificaciones = async (filtros) => {
   };
 };
 
+// Vista del empleado: solo cantidades de "no útil" por trámite, sin porcentajes ni textos.
+export const quejasPorTramite = async (filtros) => {
+  const grupos = await prisma.consulta.groupBy({
+    by: ['tramiteId', 'motivoCalificacion'],
+    where: whereCalificadas({ ...filtros, calificacion: 0 }),
+    _count: { _all: true },
+  });
+
+  const porId = new Map();
+  for (const g of grupos) {
+    if (g.tramiteId === null) continue;
+    porId.set(g.tramiteId, [...(porId.get(g.tramiteId) ?? []), g]);
+  }
+  const tramites = await prisma.tramite.findMany({ where: { id: { in: [...porId.keys()] } }, select: { id: true, nombre: true } });
+  const nombres = new Map(tramites.map((t) => [t.id, t.nombre]));
+
+  const porTramite = [...porId].map(([tramiteId, deTramite]) => ({
+    tramiteId,
+    nombre: nombres.get(tramiteId) ?? null,
+    noUtiles: deTramite.reduce((acc, g) => acc + g._count._all, 0),
+    ...agruparMotivos(deTramite),
+  }));
+  porTramite.sort((a, b) => b.noUtiles - a.noUtiles || a.tramiteId - b.tramiteId);
+  return { porTramite };
+};
+
 // Solo califica si todavía no tiene calificación: dos pedidos simultáneos no se pisan.
 export const guardarCalificacion = async (id, calificacion, motivo) => {
   const { count } = await prisma.consulta.updateMany({

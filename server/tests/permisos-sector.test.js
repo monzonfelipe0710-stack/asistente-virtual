@@ -255,6 +255,31 @@ describe('permisos por rol y por sector', () => {
       assert.equal((await pedir('DELETE', `/api/tramites/${nuevo.json.id}`, { como: 'empleado' })).status, 204);
     });
 
+    it('editar un trámite publicado lo deja publicado y el cambio se ve enseguida, sin nueva aprobación', async () => {
+      const nuevaDescripcion = `corregida ${SUFIJO}`;
+      const r = await pedir('PATCH', `/api/tramites/${t.publicadoA.id}`, { como: 'empleado', cuerpo: { descripcion: nuevaDescripcion, publicado: false } });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.publicado, true);
+      const deOtroSector = await pedir('GET', `/api/tramites/${t.publicadoA.id}`, { como: 'empleadoB' });
+      assert.equal(deOtroSector.json.descripcion, nuevaDescripcion);
+      assert.ok((await pedir('GET', '/api/tramites/publicados', { como: 'anonimo' })).json.some((x) => x.id === t.publicadoA.id));
+    });
+
+    it('el horario es de la mesa de entrada: el empleado no lo corrige (403), el superusuario sí', async () => {
+      const mesa = await prisma.mesaEntrada.create({ data: { nombre: `Mesa ${SUFIJO}`, horario: '7 a 13', sectorId: s.A.id } });
+      try {
+        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'empleado', cuerpo: { horario: '8 a 14' } })).status, 403);
+        // El trámite no tiene campo horario: se descarta en silencio.
+        assert.equal((await pedir('PATCH', `/api/tramites/${t.borradorA.id}`, { como: 'empleado', cuerpo: { horario: '8 a 14' } })).status, 200);
+        assert.equal((await prisma.mesaEntrada.findUnique({ where: { id: mesa.id } })).horario, '7 a 13');
+
+        assert.equal((await pedir('PATCH', `/api/mesas/${mesa.id}`, { como: 'superusuario', cuerpo: { horario: '8 a 14' } })).status, 200);
+        assert.equal((await prisma.mesaEntrada.findUnique({ where: { id: mesa.id } })).horario, '8 a 14');
+      } finally {
+        await prisma.mesaEntrada.delete({ where: { id: mesa.id } });
+      }
+    });
+
     it('el superusuario lee y publica en cualquier sector, pero no edita trámites (decisión previa)', async () => {
       assert.equal((await pedir('GET', `/api/tramites/${t.borradorB.id}`, { como: 'superusuario' })).status, 200);
       assert.equal((await pedir('GET', `/api/tramites/${t.borradorB.id}/documentos`, { como: 'superusuario' })).status, 200);
@@ -303,13 +328,12 @@ describe('permisos por rol y por sector', () => {
       assert.deepEqual((await pedir('GET', `/api/metricas/sin-respuesta?${RANGO}`, { como: 'empleado' })).json, []);
     });
 
-    it('calificaciones agregadas: el empleado ve las de su sector, sin textos ni usuarios', async () => {
+    it('calificaciones agregadas: el empleado ve solo las quejas de su sector, sin textos ni usuarios', async () => {
       const r = await pedir('GET', `/api/metricas/calificaciones?${RANGO}`, { como: 'empleado' });
-      assert.equal(r.json.total, 1);
-      assert.equal(r.json.utiles, 1);
-      assert.equal(r.json.promedio, 1);
-      assert.deepEqual(r.json.porTramite, [{ tramiteId: t.publicadoA.id, nombre: t.publicadoA.nombre, utiles: 1, noUtiles: 0, total: 1, satisfaccion: 100 }]);
+      assert.deepEqual(r.json, { porTramite: [] });
       assert.ok(!r.texto.includes(c.a1.textoConsulta));
+      const empB = await pedir('GET', `/api/metricas/calificaciones?${RANGO}`, { como: 'empleadoB' });
+      assert.deepEqual(empB.json.porTramite.map((x) => [x.tramiteId, x.noUtiles]), [[t.publicadoB.id, 1]]);
 
       const su = (await pedir('GET', `/api/metricas/calificaciones?${RANGO}`, { como: 'superusuario' })).json;
       assert.ok(su.total >= 2);

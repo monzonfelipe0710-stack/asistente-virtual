@@ -471,6 +471,12 @@ probado por HTTP en `tests/permisos-sector.test.js`.
   siempre quien lo crea. No hay ninguna ruta para cambiar el propio rol ni los sectores propios.
 - **El superusuario no crea ni edita trámites ni documentos** (decisión previa): los lee y los
   publica o despublica.
+- **Editar un trámite publicado no lo despublica:** sigue `publicado: true` y el cambio se ve
+  enseguida, sin pasar de nuevo por el superusuario.
+- **El horario no es del trámite sino de la mesa de entrada** (`MesaEntrada.horario`), y editar
+  mesas es solo del superusuario: un empleado no puede corregir un horario (403). Lo que sí
+  puede es cambiar qué mesas de su sector tiene asociadas el trámite (`mesaIds`). Un `horario`
+  en el cuerpo de `PATCH /api/tramites/:id` se descarta en silencio.
 - Los importadores del catálogo son scripts de consola (`npm run …`), no rutas de la API.
 
 ## Errores
@@ -1100,7 +1106,37 @@ ADM, o un SU con `sectorId`) la lista sale `[]`. Antes un ADM veía las de todo 
 panel del empleado conviene no mostrar esta tarjeta, o mostrarla como "solo para el supervisor".
 
 **`GET /api/metricas/calificaciones`**: solo agregados de las respuestas calificadas, sin textos.
-`promedio` es la proporción de útiles (0 a 1, tres decimales; la calificación es 0 o 1) y
+La respuesta depende del rol.
+
+*Empleado (ADM): quejas por trámite.* Solo cantidades de "no me sirvió" (`calificacion: 0`) de
+los trámites de sus sectores, de más a menos quejas (empate: menor `tramiteId` primero). Los
+trámites sin quejas no aparecen; sin quejas en el rango, `porTramite` es `[]`. Sin porcentajes,
+promedio, satisfacción, útiles, tópicos, textos de consultas ni datos de personas. `porMotivo`
+trae siempre los cinco motivos en el mismo orden y con las mismas reglas que en
+`/api/consultas/calificaciones`; `sinMotivo` cuenta las quejas sin motivo, así que `porMotivo`
+más `sinMotivo` suma `noUtiles`. Aceptan `desde`, `hasta`, `tramiteId` y `sectorId`.
+
+```json
+{
+  "porTramite": [
+    {
+      "tramiteId": 19,
+      "nombre": "Licencia por maternidad",
+      "noUtiles": 4,
+      "porMotivo": [
+        { "motivo": "No respondió mi pregunta", "cantidad": 1 },
+        { "motivo": "La información no es correcta", "cantidad": 1 },
+        { "motivo": "La respuesta fue confusa", "cantidad": 0 },
+        { "motivo": "No era lo que buscaba", "cantidad": 0 },
+        { "motivo": "Otro motivo", "cantidad": 1 }
+      ],
+      "sinMotivo": 1
+    }
+  ]
+}
+```
+
+*Superusuario: resumen completo.* `promedio` es la proporción de útiles (0 a 1, tres decimales; la calificación es 0 o 1) y
 `satisfaccion` lo mismo en porcentaje con un decimal; los dos `null` sin calificaciones.
 `porMotivo`, `sinMotivo` y `porTopico` siguen las mismas reglas que en
 `/api/consultas/calificaciones`. `porTramite` va de más a menos calificaciones.
@@ -1347,6 +1383,7 @@ Cambios visibles para el front desde la auditoría del 30-10-2026 (commit `89b8b
 - **Documentos como enlace:** `POST /api/tramites/:id/documentos` acepta también JSON `{ nombre, urlExterna }`; nuevo `PATCH /api/tramites/:id/documentos/:docId`; el listado trae `urlExterna` (`null` en un archivo) y `descargar` devuelve `{ url, externa }`. Un enlace tiene `tipo` `null`.
 - **Modelo del chat:** nuevos `GET /api/admin/modelos-chat`, `PUT /api/admin/modelos-chat/activo` y `GET /api/admin/modelos-chat/auditoria`, solo para el superusuario (ver [Modelo del chat](#modelo-del-chat-superusuario)). El chat no cambia de contrato.
 - **Permisos por sector (25-11-2026):** editar, borrar o gestionar documentos de un trámite de otro sector responde 404 `Trámite no encontrado.` (antes 403 `No tenés asignado el sector de este trámite.`). Las métricas de un ADM quedan siempre en sus sectores: `por-tramite` sin `alcance` ya no trae los de otros sectores y `sin-respuesta` sale `[]` (ver [Métricas](#métricas-historial-y-calificaciones)). Nuevos `GET /api/metricas/calificaciones` y `GET /api/metricas/resumen`; `desde`, `hasta` y `sectorId` en las métricas y `sectorId` en `/api/consultas/calificaciones`. Para el SU sin filtros no cambia nada.
+- **Quejas para el empleado (01-12-2026):** `GET /api/metricas/calificaciones` con un ADM devuelve `{ porTramite: [{ tramiteId, nombre, noUtiles, porMotivo, sinMotivo }] }`, solo trámites con quejas y sin porcentajes (ver [Métricas](#métricas-historial-y-calificaciones)). Para el SU no cambia nada.
 - **Aclaración por jurisdicción o localidad:** con trámites del mismo nombre en distintos organismos, `POST /api/chat` y el evento `fin` pueden traer `tipo`/`tipoRespuesta` `aclaracion` con `opciones: [{ id, nombre, jurisdiccion, localidad }]`. Conviene que el front muestre las opciones y mande su `nombre` (o el historial en `mensajes`): con solo "Clorinda" como `pregunta`, sin historial, no se sabe de qué trámite se habla.
 
 ## Cómo funciona el chat
@@ -1660,7 +1697,7 @@ un trámite, la versión del catálogo y los documentos con archivo o enlace (R2
 simulados: alta, edición, descarga, borrado y que el chat los nombre sin la URL).
 
 `esquema.test.js`, `login.test.js`, `registro.test.js`, `calificar.test.js`,
-`historial-consultas.test.js`, `calificaciones.test.js`, `catalogo.test.js`, `chat.test.js`,
+`historial-consultas.test.js`, `calificaciones.test.js`, `quejas-empleado.test.js`, `catalogo.test.js`, `chat.test.js`,
 `importacion.test.js`, `reindexado.test.js`, `version-catalogo.test.js` y `documentos.test.js`
 usan la base de los tests (la temporal, salvo `test:real`): crean sus propios datos (usuarios con
 dominios `.test.invalid`) y los borran al terminar (`catalogo.test.js` solo lee). `scripts/test.js`

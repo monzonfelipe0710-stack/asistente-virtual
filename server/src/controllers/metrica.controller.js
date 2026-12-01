@@ -12,7 +12,9 @@ export const sinRespuesta = async (req, res) => {
 };
 
 export const calificaciones = async (req, res) => {
-  res.json(await consultaService.resumenCalificaciones({ ...filtroMetricasSchema.parse(req.query), sectorIds: req.sectorIds }));
+  const filtros = { ...filtroMetricasSchema.parse(req.query), sectorIds: req.sectorIds };
+  const resumen = req.usuario.rol === 'SUPERUSUARIO' ? consultaService.resumenCalificaciones : consultaService.quejasPorTramite;
+  res.json(await resumen(filtros));
 };
 
 export const resumen = async (req, res) => {
