@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useProfileData } from "./useProfileData";
 import ProfileHeader from "./ProfileHeader";
 import { Icon, ICONS } from "./ui";
+import useDialogA11y from "../../hooks/useDialogA11y";
 import Resumen from "./sections/Resumen";
 import Tramites from "./sections/Tramites";
 import Solicitudes from "./sections/Solicitudes";
@@ -23,6 +24,13 @@ export default function ProfileLayout() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const deleteDialogRef = useRef(null);
+  useDialogA11y(deleteDialogRef, {
+    active: deleteDialogOpen,
+    onClose: () => {
+      if (!deletingAccount) setDeleteDialogOpen(false);
+    },
+  });
 
   const isStaff = userRole === "ADMINISTRADOR" || isSuperadmin;
 
@@ -145,11 +153,13 @@ export default function ProfileLayout() {
       {deleteDialogOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-ink/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingAccount) setDeleteDialogOpen(false); }}>
           <section
+            ref={deleteDialogRef}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="delete-account-dialog-title"
             aria-describedby="delete-account-dialog-description"
-            className="w-full max-w-lg rounded-2xl bg-paper p-6 shadow-2xl sm:p-8"
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-2xl bg-paper p-6 shadow-2xl outline-none sm:p-8"
           >
             <div className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-red-100 text-red-700" aria-hidden="true">
               <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">

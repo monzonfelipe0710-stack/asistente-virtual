@@ -15,6 +15,7 @@ import Modal from "../common/Modal";
 import { CardSkeleton } from "./Skeleton";
 import { formatDate } from "../../utils/date";
 import { Badge, KeyValue } from "./ui";
+import useDialogA11y from "../../hooks/useDialogA11y";
 
 const MAX_FILE = 10 * 1024 * 1024;
 const TIPOS_OK = ["pdf", "docx"];
@@ -49,6 +50,8 @@ export default function TramiteDetail({
   const [docName, setDocName] = useState("");
   const [deleteDoc, setDeleteDoc] = useState(null);
   const fileRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogA11y(dialogRef, { onClose });
 
   const puedeEditar = Boolean(onEdit);
   const puedeAprobar = Boolean(onAceptar || onRechazar);
@@ -123,7 +126,7 @@ export default function TramiteDetail({
 
   async function descargar(doc) {
     try {
-      const { url } = await obtenerUrlDescarga(tramiteId, doc.id);
+      const url = obtenerUrlDescarga(doc.id);
       if (url) window.open(url, "_blank", "noopener");
     } catch (err) {
       addToast(apiErrorMessage(err), "error");
@@ -156,14 +159,17 @@ export default function TramiteDetail({
   }
 
   const requisitos = tramite?.requisitos || [];
+  const mesas = tramite?.mesas || [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in p-3 sm:p-5">
       <div
-        className="card card-border w-full max-w-5xl max-h-[92dvh] flex flex-col animate-scale-in overflow-hidden"
+        ref={dialogRef}
+        className="card card-border w-full max-w-5xl max-h-[92dvh] flex flex-col animate-scale-in overflow-hidden outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tramite-detalle-title"
+        tabIndex={-1}
       >
         <div className="px-5 sm:px-6 py-4 border-b border-line flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
@@ -219,6 +225,37 @@ export default function TramiteDetail({
                           </p>
                         </li>
                       ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="rounded-xl border border-line bg-soft/30 p-4">
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-ink m-0">Mesas de entrada</h3>
+                    <span className="text-[11px] text-muted">{mesas.length} mesa(s)</span>
+                  </div>
+                  {mesas.length === 0 ? (
+                    <p className="text-xs text-muted m-0">Sin mesas asignadas.</p>
+                  ) : (
+                    <ul className="m-0 p-0 list-none space-y-2">
+                      {mesas.map((relacion) => {
+                        const mesa = relacion.mesa;
+                        return (
+                          <li key={relacion.id || relacion.mesaId} className="rounded-lg border border-line bg-paper px-3 py-2.5">
+                            <p className="text-xs font-medium text-ink m-0">{mesa?.nombre || `Mesa #${relacion.mesaId}`}</p>
+                            <p className="text-[11px] text-muted m-0 mt-1">
+                              {mesa?.esGeneral ? "General" : mesa?.sector?.nombre || "Sector"}
+                              {mesa?.localidad ? ` · ${mesa.localidad}` : ""}
+                              {mesa?.direccion ? ` · ${mesa.direccion}` : ""}
+                            </p>
+                            {(mesa?.horario || mesa?.telefono || mesa?.email) && (
+                              <p className="text-[10px] text-faint m-0 mt-1">
+                                {[mesa?.horario, mesa?.telefono, mesa?.email].filter(Boolean).join(" · ")}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </section>

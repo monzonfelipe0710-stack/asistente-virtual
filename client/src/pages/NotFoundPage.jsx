@@ -1,9 +1,6 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import Footer from "../components/common/Footer";
-import ASCIIText from "../components/common/ASCIIText";
-import useTheme from "../hooks/useTheme";
 
 const POPULAR_SHORTCUTS = [
   { label: "Haberes y Sueldos", to: "/chat", query: "¿Cómo consultar mi recibo de sueldo?" },
@@ -13,14 +10,6 @@ const POPULAR_SHORTCUTS = [
 ];
 
 export default function NotFoundPage() {
-  const theme = useTheme();
-
-  const asciiGradient = useMemo(() => (
-    theme === "dark"
-      ? "linear-gradient(135deg, #93C5FD 0%, #60A5FA 45%, #38BDF8 85%, #FFFFFF 100%)"
-      : "linear-gradient(135deg, #1C44B6 0%, #2563EB 45%, #0284C7 85%, #3B82F6 100%)"
-  ), [theme]);
-
   return (
     <div className="min-h-screen flex flex-col justify-between bg-paper text-ink relative overflow-hidden">
       {/* Luz ambiental de fondo sutil */}
@@ -40,17 +29,11 @@ export default function NotFoundPage() {
             Error 404 · Ruta no encontrada
           </span>
 
-          {/* Escenario 3D interactivo con ASCIIText de React Bits */}
-          <div className="w-full h-56 sm:h-72 md:h-80 relative flex items-center justify-center my-1 select-none">
-            <ASCIIText
-              text="404"
-              enableWaves
-              asciiFontSize={8}
-              textFontSize={190}
-              textColor="#ffffff"
-              planeBaseHeight={8}
-              textGradient={asciiGradient}
-            />
+          {/* Número 404 liviano, sin librerías 3D */}
+          <div className="w-full h-56 sm:h-72 md:h-80 relative flex items-center justify-center my-1 select-none" aria-hidden="true">
+            <span className="text-[8rem] sm:text-[12rem] md:text-[14rem] font-neue font-black leading-none tracking-tighter text-brand/90">
+              404
+            </span>
           </div>
 
           {/* Información y orientación clara para el ciudadano */}

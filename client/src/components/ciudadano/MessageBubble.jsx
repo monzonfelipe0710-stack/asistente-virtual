@@ -202,7 +202,7 @@ function MessageBubble({
     setRatingError("");
     try {
       const result = await calificarConsulta(message.consultaId, value, {
-        publico: message.publicRating,
+        token: message.calificarToken,
         motivo: motivoElegido,
       });
       setRatingSubmitted(true);

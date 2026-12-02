@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTramites } from "../../hooks/useTramites";
 import useSortable from "../../hooks/useSortable";
 import { listar as listarSectores } from "../../services/sectores";
+import { listar as listarMesas } from "../../services/mesas";
 import Pagination, { usePagination } from "../common/Pagination";
 import { TableSkeleton } from "./Skeleton";
 import TramiteDetail from "./TramiteDetail";
@@ -25,6 +26,7 @@ export default function TramitesManager() {
   const [sector, setSector] = useState("Todos");
   const [query, setQuery] = useState("");
   const [sectores, setSectores] = useState([]);
+  const [mesas, setMesas] = useState([]);
   const [detalleId, setDetalleId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editando, setEditando] = useState(null);
@@ -33,10 +35,16 @@ export default function TramitesManager() {
     let activo = true;
     (async () => {
       try {
-        const data = await listarSectores();
-        if (activo) setSectores(Array.isArray(data) ? data : []);
+        const [data, listaMesas] = await Promise.all([listarSectores(), listarMesas()]);
+        if (activo) {
+          setSectores(Array.isArray(data) ? data : []);
+          setMesas(Array.isArray(listaMesas) ? listaMesas : []);
+        }
       } catch {
-        if (activo) setSectores([]);
+        if (activo) {
+          setSectores([]);
+          setMesas([]);
+        }
       }
     })();
     return () => {
@@ -210,6 +218,7 @@ export default function TramitesManager() {
         <TramiteFormModal
           tramite={editando}
           sectores={sectores}
+          mesas={mesas}
           onClose={() => {
             setFormOpen(false);
             setEditando(null);

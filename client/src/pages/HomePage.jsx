@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import "./HomePage.css";
+import logoInstituto from "../../logo/logo-instituto.png";
+import logoInstitutoDark from "../../logo/logo-instituto-dark.png";
 import Navbar from "../components/common/Navbar";
 import Footer from "../components/common/Footer";
 import LogoLoop from "../components/common/LogoLoop";
@@ -86,7 +88,7 @@ const FAQ_ITEMS = [
   {
     id: "alcance",
     question: "¿Qué puedo consultar en ChatAP?",
-    answer: "Podés hacer preguntas sobre trámites de la Administración Pública de Formosa. ChatAP puede orientarte con la descripción del trámite, sus requisitos, costos informados, lugares de presentación y documentos disponibles.",
+    answer: "Podés hacer preguntas sobre trámites y servicios de la Subsecretaría de Recursos Humanos de Formosa. ChatAP puede orientarte con la descripción del trámite, sus requisitos, costos informados, lugares de presentación y documentos disponibles.",
   },
   {
     id: "registro",
@@ -155,6 +157,22 @@ function getInstitutionalLogos(isDark) {
             src={isDark ? "/assets/logos/gobierno-formosa-dark.png" : "/assets/logos/gobierno-formosa-light.png"}
             alt="Gobierno de Formosa"
             className="institutional-mark__image"
+            draggable={false}
+          />
+        </span>
+      ),
+    },
+    {
+      id: "instituto-politecnico",
+      title: "Instituto Politécnico Formosa",
+      node: (
+        <span className="institutional-mark institutional-mark--official institutional-mark--institute" aria-hidden="true">
+          <img
+            src={isDark ? logoInstitutoDark : logoInstituto}
+            alt="Instituto Politécnico Formosa"
+            width={800}
+            height={318}
+            className="institutional-mark__image institutional-mark__image--institute"
             draggable={false}
           />
         </span>
@@ -277,13 +295,13 @@ export default function HomePage() {
                 containerClassName="hero-cinematic__title-container"
                 textClassName="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-ink leading-[1.08] m-0 block"
               >
-                El Estado te responde a la primera.
+                Tus trámites, con orientación clara.
               </ScrollFloat>
             </div>
 
             {/* Subtítulo comercial y directo */}
             <p className="hero-anim-sub mt-6 text-base sm:text-lg lg:text-xl text-muted max-w-2xl mx-auto leading-relaxed m-0 font-normal">
-              Encontrá orientación sobre trámites, requisitos y documentación de la Administración Pública de Formosa, en una conversación clara para ciudadanos y agentes públicos.
+              Encontrá orientación sobre trámites, requisitos y documentación de la Subsecretaría de Recursos Humanos de Formosa, en una conversación clara y accesible.
             </p>
 
             {/* Acción principal del banner */}
@@ -573,7 +591,7 @@ export default function HomePage() {
         </section>
 
         {/* 6 · Preguntas Frecuentes Concisas (FAQ) */}
-        <section id="preguntas" className="section-bleed bg-transparent py-20 lg:py-24 border-t border-line/40">
+        <section id="preguntas" className="section-bleed scroll-mt-24 bg-transparent py-20 lg:py-24 border-t border-line/40">
           <div className="ed-max flex flex-col gap-10 max-w-3xl mx-auto">
             <div className="text-center space-y-3">
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand">

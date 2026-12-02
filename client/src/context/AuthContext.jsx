@@ -30,6 +30,17 @@ export function useAuth() {
 // Roles del backend: SUPERUSUARIO, ADMINISTRADOR y CIUDADANO.
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const nameRegex = /^\p{L}[\p{L}\p{M}'’ .-]*$/u;
+
+function validarParteDelNombre(valor, campo) {
+  const limpio = (valor || "").trim();
+  if (!limpio) throw new Error(`El ${campo} es obligatorio.`);
+  if (limpio.length > 60) throw new Error(`El ${campo} no puede superar los 60 caracteres.`);
+  if (!nameRegex.test(limpio)) {
+    throw new Error(`El ${campo} solo puede tener letras, espacios, apóstrofos, puntos y guiones.`);
+  }
+  return limpio;
+}
 
 /** `usuario` del backend: { id, nombre, email, rol, dni? }. `name` es alias de `nombre`. */
 function toFrontUser(usuario) {
@@ -169,26 +180,20 @@ export function AuthProvider({ children }) {
       if (!password || password.length < 8)
         throw new Error("La contraseña debe tener al menos 8 caracteres.");
 
-      const isCustomGender = cleanGender === "X";
-      const cleanNombre = (nombre || "").trim();
-      const cleanApellido = (apellido || "").trim();
-      if (isCustomGender && (!cleanNombre || !cleanApellido)) {
-        throw new Error("Completá tu nombre y apellido para continuar.");
-      }
+      const cleanNombre = validarParteDelNombre(nombre, "nombre");
+      const cleanApellido = validarParteDelNombre(apellido, "apellido");
+      const customFullName = `${cleanNombre} ${cleanApellido}`;
 
-      const customFullName =
-        cleanNombre && cleanApellido ? `${cleanNombre} ${cleanApellido}` : cleanNombre;
-
-      // Cuenta ciudadana: el backend valida los datos contra el padrón.
+      // Cuenta ciudadana: el backend valida los datos contra el padr��n. Con el
+      // padr��n desactivado necesita nombre y apellido para cualquier gǸnero.
       try {
         const registroPayload = {
           dni: cleanDni,
           genero: cleanGender,
           email: cleanEmail,
           password,
-          ...(cleanGender === "X"
-            ? { nombre: cleanNombre, apellido: cleanApellido }
-            : {}),
+          nombre: cleanNombre,
+          apellido: cleanApellido,
         };
         const registro = await registroCiudadanoRequest(registroPayload);
         let data;
@@ -204,11 +209,12 @@ export function AuthProvider({ children }) {
           throw error;
         }
 
+        const nombreDelBackend = (data.usuario?.nombre || "").trim();
         const sessionUser = {
           ...data.usuario,
           dni: cleanDni,
           genero: cleanGender,
-          ...(customFullName
+          ...(!nombreDelBackend
             ? {
                 nombre: customFullName,
                 name: customFullName,
@@ -219,7 +225,7 @@ export function AuthProvider({ children }) {
             : {}),
         };
 
-        if (customFullName) {
+        if (!nombreDelBackend) {
           saveCustomProfileMeta(sessionUser.id, cleanDni, {
             nombre: cleanNombre,
             apellido: cleanApellido,

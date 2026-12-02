@@ -3,10 +3,8 @@ import { api } from "../lib/api";
 /** POST /api/usuarios/registro-ciudadano — público, con verificación de padrón. */
 export async function registroCiudadano({ dni, genero, email, password, nombre, apellido }) {
   const payload = { dni, genero, email, password };
-  if (genero === "X") {
-    payload.nombre = nombre;
-    payload.apellido = apellido;
-  }
+  if (nombre) payload.nombre = nombre;
+  if (apellido) payload.apellido = apellido;
   const { data } = await api.post(
     "/api/usuarios/registro-ciudadano",
     payload,

@@ -17,9 +17,11 @@ const ProfilePage = lazy(() => import("../pages/ProfilePage"));
 const Solicitudes = lazy(() => import("../components/admin/Solicitudes"));
 const UserTable = lazy(() => import("../components/admin/UserTable"));
 const TramitesManager = lazy(() => import("../components/admin/TramitesManager"));
+const MesasManager = lazy(() => import("../components/admin/MesasManager"));
 const Documentos = lazy(() => import("../components/admin/Documentos"));
 const ReportsPage = lazy(() => import("../components/admin/ReportsPage"));
 const CalificacionPage = lazy(() => import("../components/admin/CalificacionPage"));
+const ModeloChatPage = lazy(() => import("../components/admin/ModeloChatPage"));
 
 function PageFallback() {
   return (
@@ -85,6 +87,9 @@ export default function AppRoutes({ location }) {
           <Route element={<PermissionRoute permission="tramites" />}>
             <Route path="tramites" element={<Lazy><TramitesManager /></Lazy>} />
           </Route>
+          <Route element={<PermissionRoute permission="mesas" />}>
+            <Route path="mesas" element={<Lazy><MesasManager /></Lazy>} />
+          </Route>
           <Route element={<PermissionRoute permission="usuarios" />}>
             <Route path="usuarios" element={<Lazy><UserTable /></Lazy>} />
           </Route>
@@ -96,6 +101,9 @@ export default function AppRoutes({ location }) {
           </Route>
           <Route element={<PermissionRoute permission="reportes" />}>
             <Route path="reportes" element={<Lazy><ReportsPage /></Lazy>} />
+          </Route>
+          <Route element={<PermissionRoute permission="modelo_chat" />}>
+            <Route path="modelo-chat" element={<Lazy><ModeloChatPage /></Lazy>} />
           </Route>
         </Route>
       </Route>

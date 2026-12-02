@@ -14,6 +14,8 @@ import {
 import { formatDate } from "../../utils/date";
 import { downloadCsv } from "../../lib/adminCsv";
 import { apiErrorMessage } from "../../lib/api";
+import { useAdmin } from "../../context/AdminContext";
+import { agruparQuejasPorMotivo } from "../../utils/metricas";
 
 function truncar(texto, max = 140) {
   const valor = String(texto || "");
@@ -22,6 +24,7 @@ function truncar(texto, max = 140) {
 
 export default function ReportsPage() {
   const addToast = useToast();
+  const { isSuperUser } = useAdmin();
   const { tramites } = useTramites();
   const [filtros, setFiltros] = useState({ desde: "", hasta: "", tramiteId: "" });
   const [data, setData] = useState(null);
@@ -87,9 +90,13 @@ export default function ReportsPage() {
   }
 
   const respuestas = data?.resumen?.respuestas || {};
+  const aclaraciones = data?.resumen?.aclaraciones;
   const porTramite = data?.porTramite || [];
   const sinRespuesta = Array.isArray(data?.sinRespuesta) ? data.sinRespuesta : [];
-  const motivos = data?.calificaciones?.porMotivo || [];
+  const quejasPorTramite = data?.calificaciones?.porTramite || [];
+  const motivos = isSuperUser
+    ? data?.calificaciones?.porMotivo || []
+    : agruparQuejasPorMotivo(quejasPorTramite);
   const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
   const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
   const satisfaccion = data?.calificaciones?.satisfaccion;
@@ -114,15 +121,17 @@ export default function ReportsPage() {
           <label htmlFor="reportes-hasta" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Hasta</label>
           <input id="reportes-hasta" type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} className="input-field text-sm" />
         </div>
-        <div className="min-w-48 flex-1">
-          <label htmlFor="reportes-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
-          <select id="reportes-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
-            <option value="">Todos los trámites</option>
-            {tramites.map((tramite) => (
-              <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
-            ))}
-          </select>
-        </div>
+        {isSuperUser && (
+          <div className="min-w-48 flex-1">
+            <label htmlFor="reportes-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
+            <select id="reportes-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
+              <option value="">Todos los trámites</option>
+              {tramites.map((tramite) => (
+                <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <button type="button" onClick={limpiar} className="btn-ghost text-xs">Limpiar</button>
       </div>
 
@@ -132,20 +141,26 @@ export default function ReportsPage() {
         <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{error}</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <StatCard label="Respuestas" value={respuestas.total || 0} tone="brand" />
             <StatCard label="Con trámite encontrado" value={respuestas.encontradas || 0} tone="ok" />
             <StatCard
               label="Sin respuesta"
-              value={respuestas.sinRespuesta ?? 0}
+              value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
               tone="warn"
-              hint={respuestas.sinRespuesta == null ? "Fuera de alcance de sector" : undefined}
+              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Aclaraciones"
+              value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
+              tone="muted"
+              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
             />
             <StatCard
               label="Satisfacción"
-              value={satisfaccion ?? 0}
+              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
               tone="info"
-              hint={satisfaccion != null ? `${satisfaccion} %` : "Sin datos"}
+              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
             />
           </div>
 
@@ -202,7 +217,7 @@ export default function ReportsPage() {
                         <td className="px-4 py-3 text-xs text-muted">{fila.cantidad}</td>
                         <td className="px-4 py-3">
                           <Badge tone={fila.satisfaccion >= 70 ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}>
-                            {fila.satisfaccion != null ? `${fila.satisfaccion} %` : "Sin datos"}
+                            {isSuperUser ? (fila.satisfaccion != null ? `${fila.satisfaccion} %` : "Sin datos") : "n/a"}
                           </Badge>
                         </td>
                       </tr>
@@ -214,7 +229,9 @@ export default function ReportsPage() {
           </PanelCard>
 
           <PanelCard title="Consultas sin respuesta" description="Preguntas que el asistente no pudo vincular con un trámite.">
-            {sinRespuesta.length === 0 ? (
+            {!isSuperUser ? (
+              <p className="text-xs text-muted m-0">Disponible para el superusuario.</p>
+            ) : sinRespuesta.length === 0 ? (
               <EmptyState title="Todo respondido" description="No hay consultas sin respuesta en este período." />
             ) : (
               <ul className="m-0 p-0 list-none divide-y divide-line">

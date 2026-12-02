@@ -8,7 +8,7 @@ import "./ContactoPage.css";
 const FAQS = [
   {
     question: "¿Qué tipo de consultas puedo hacer en ChatAP?",
-    answer: "Podés consultar por trámites de la Administración Pública de Formosa que estén publicados en ChatAP. Según la información cargada para cada trámite, el asistente puede orientarte sobre su descripción, requisitos, costos, dónde se realiza y documentos disponibles.",
+    answer: "Podés consultar por trámites y servicios de la Subsecretaría de Recursos Humanos de Formosa que estén publicados en ChatAP. Según la información cargada para cada trámite, el asistente puede orientarte sobre su descripción, requisitos, costos, dónde se realiza y documentos disponibles.",
   },
   {
     question: "¿Necesito una cuenta para hacer consultas?",
@@ -94,14 +94,18 @@ export default function ContactoPage() {
 
   useEffect(() => {
     if (!reportFile) {
-      setReportPreviewUrl("");
-      return undefined;
+      // Diferimos el reset para no encadenar renders sincrónicos en el efecto.
+      const frame = requestAnimationFrame(() => setReportPreviewUrl(""));
+      return () => cancelAnimationFrame(frame);
     }
 
     const previewUrl = URL.createObjectURL(reportFile);
-    setReportPreviewUrl(previewUrl);
+    const frame = requestAnimationFrame(() => setReportPreviewUrl(previewUrl));
 
-    return () => URL.revokeObjectURL(previewUrl);
+    return () => {
+      cancelAnimationFrame(frame);
+      URL.revokeObjectURL(previewUrl);
+    };
   }, [reportFile]);
 
   function validateReportFile(file) {

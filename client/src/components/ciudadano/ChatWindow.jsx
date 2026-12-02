@@ -622,7 +622,7 @@ export default function ChatWindow({ initialQuery = null }) {
   function presentBotMessage(
     finalText,
     finalActions,
-    { error = false, consultaId = null, canRate = false, calificacion = null } = {}
+    { error = false, consultaId = null, canRate = false, calificacion = null, calificarToken = null } = {}
   ) {
     setIsTyping(false);
     clearInterval(typingTimerRef.current);
@@ -631,7 +631,7 @@ export default function ChatWindow({ initialQuery = null }) {
       consultaId,
       canRate,
       calificacion,
-      publicRating: !token,
+      calificarToken,
     });
 
     // La invitación se habilita después de que termine el tipeo de la respuesta.
@@ -860,7 +860,7 @@ export default function ChatWindow({ initialQuery = null }) {
       error,
       consultaId: consultationData?.consultaId,
       canRate: Boolean(consultationData?.consultaId),
-      publicRating: !token,
+      calificarToken: consultationData?.calificarToken ?? null,
       calificacion: null,
     };
     if (activeThreadIdRef.current !== responseThreadId) {
@@ -875,6 +875,7 @@ export default function ChatWindow({ initialQuery = null }) {
         timestamp: new Date().toISOString(),
         consultaId: consultationData?.consultaId,
         canRate: Boolean(consultationData?.consultaId && token),
+        calificarToken: consultationData?.calificarToken ?? null,
         calificacion: null,
       };
       setSavedThreads((previous) => {
@@ -901,7 +902,9 @@ export default function ChatWindow({ initialQuery = null }) {
 
   function sendText(text, image = null, preview = "") {
     const t = (text ?? "").trim();
-    if (!t || requestInFlightRef.current || speakingRef.current) return;
+    // Devuelve false cuando no se puede enviar: el llamador conserva el texto
+    // del usuario para que no se pierda la consulta.
+    if (!t || requestInFlightRef.current || speakingRef.current) return false;
 
     // También protegemos el envío directo (por ejemplo, desde una búsqueda inicial):
     // un hilo nuevo no puede empezar si ya existen cuatro conversaciones.
@@ -917,7 +920,7 @@ export default function ChatWindow({ initialQuery = null }) {
       const message = "Llegaste al límite de 4 conversaciones. Eliminá una del historial para crear una nueva.";
       setAnnounce(message);
       toast?.(message, "error");
-      return;
+      return false;
     }
 
     beginChat();
@@ -946,12 +949,13 @@ export default function ChatWindow({ initialQuery = null }) {
     if (wizardRef.current && !image) {
       wizardRef.current.lastMessageId = userMessageId;
       runWizardStep(t);
-      return;
+      return true;
     }
     if (image) wizardRef.current = null;
     // Pasamos el texto del usuario para que el controller detecte contexto
     controllerRef.current?.onEvent("userMessageSent", { text: t });
     respondTo(t, image, userMessageId, immediateConsultaId);
+    return true;
   }
 
   async function handleChecklist(action) {
@@ -1024,16 +1028,21 @@ export default function ChatWindow({ initialQuery = null }) {
     e?.preventDefault();
     const t = input.trim();
     if (!t || (imageFile && !imagePreview)) return;
-    setInput("");
-    imageReadRef.current += 1;
+
+    // Enviamos primero y solo limpiamos si el mensaje fue aceptado.
+    // Si el asistente está respondiendo o hablando, conservamos lo escrito.
     const file = imageFile;
     const preview = imagePreview;
+    const accepted = sendText(t, file, preview);
+    if (!accepted) return;
+
+    setInput("");
+    imageReadRef.current += 1;
     setImageFile(null);
     setImagePreview("");
     setImageError("");
     imageReadRef.current += 1;
     if (imageInputRef.current) imageInputRef.current.value = "";
-    sendText(t, file, preview);
   }
 
   function handleImageSelect(e) {

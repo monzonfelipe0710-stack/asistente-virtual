@@ -8,10 +8,12 @@ const SECTION_TITLES = {
   "/admin": "Resumen",
   "/admin/solicitudes": "Solicitudes",
   "/admin/tramites": "Trámites",
+  "/admin/mesas": "Mesas de entrada",
   "/admin/usuarios": "Usuarios",
   "/admin/documentos": "Documentos",
   "/admin/calificaciones": "Calificaciones",
   "/admin/reportes": "Reportes",
+  "/admin/modelo-chat": "Modelo de chat",
 };
 
 export default function AdminLayout() {
@@ -39,7 +41,10 @@ export default function AdminLayout() {
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
-    if (isMobile) setSidebarOpen(false);
+    if (!isMobile) return undefined;
+    // Diferimos el cierre para evitar un setState sincrónico dentro del efecto.
+    const frame = requestAnimationFrame(() => setSidebarOpen(false));
+    return () => cancelAnimationFrame(frame);
   }, [pathname, isMobile]);
 
   useEffect(() => {

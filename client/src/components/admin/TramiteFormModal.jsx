@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { crear, actualizar } from "../../services/tramites";
+import { crear, actualizar, obtener as obtenerTramite } from "../../services/tramites";
 import { apiErrorMessage } from "../../lib/api";
 import { useToast } from "../common/Toast";
 import { useAuth } from "../../context/AuthContext";
+import useDialogA11y from "../../hooks/useDialogA11y";
 
 const DRAFT_PREFIX = "chatap.admin.tramite-draft.";
 
@@ -42,6 +43,7 @@ const schema = z.object({
     .refine(numeroValido, "Ingresá un número mayor o igual a 0"),
   sectorId: z.string().min(1, "Elegí un sector"),
   requisitos: z.array(requisitoSchema).max(30, "Demasiados requisitos"),
+  mesaIds: z.array(z.coerce.number().int().positive()).max(30, "Demasiadas mesas"),
 });
 
 function toFormValues(tramite) {
@@ -52,13 +54,19 @@ function toFormValues(tramite) {
       costo: "",
       sectorId: "",
       requisitos: [],
+      mesaIds: [],
     };
   }
+  const ids = (tramite.mesas || [])
+    .map((relacion) => relacion.mesaId ?? relacion.mesa?.id)
+    .filter((id) => id != null && Number.isFinite(Number(id)))
+    .map((id) => String(id));
   return {
     nombre: tramite.nombre || "",
     descripcion: tramite.descripcion || "",
     costo: tramite.costo != null ? String(tramite.costo) : "",
     sectorId: tramite.sectorId != null ? String(tramite.sectorId) : "",
+    mesaIds: [...new Set(ids)],
     requisitos: (tramite.requisitos || []).map((r) => ({
       descripcion: r.descripcion || "",
       dondeSeConsigue: r.dondeSeConsigue || "",
@@ -85,6 +93,9 @@ function readDraft(key) {
         descripcion: typeof draft.descripcion === "string" ? draft.descripcion : "",
         costo: typeof draft.costo === "string" ? draft.costo : "",
         sectorId: typeof draft.sectorId === "string" ? draft.sectorId : "",
+        mesaIds: Array.isArray(draft.mesaIds)
+          ? [...new Set(draft.mesaIds.map(String).filter((id) => /^\d+$/.test(id)))]
+          : [],
         requisitos: Array.isArray(draft.requisitos)
           ? draft.requisitos.slice(0, 30).filter((item) => item && typeof item === "object").map((item) => ({
             descripcion: typeof item.descripcion === "string" ? item.descripcion : "",
@@ -105,11 +116,12 @@ function hasDraftContent(values) {
     values.descripcion?.trim() ||
     values.costo?.trim() ||
     values.sectorId ||
+    values.mesaIds?.length ||
     values.requisitos?.some((item) => item.descripcion?.trim() || item.dondeSeConsigue?.trim() || item.costo?.trim())
   );
 }
 
-export default function TramiteFormModal({ tramite = null, sectores = [], onClose, onSaved }) {
+export default function TramiteFormModal({ tramite = null, sectores = [], mesas = [], onClose, onSaved }) {
   const esEdicion = Boolean(tramite?.id);
   const addToast = useToast();
   const { user } = useAuth();
@@ -118,11 +130,15 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
   const initialDraft = draftState.values;
   const [draftStatus, setDraftStatus] = useState(draftState.status);
   const [saving, setSaving] = useState(false);
+  const [detalleCargando, setDetalleCargando] = useState(esEdicion);
+  const [detalleError, setDetalleError] = useState("");
   const {
     register,
     handleSubmit,
     control,
     reset,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -130,7 +146,48 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
   });
   const { fields, append, remove } = useFieldArray({ control, name: "requisitos" });
   const watchedValues = useWatch({ control });
+  const sectorIdActual = useWatch({ control, name: "sectorId" });
   const draftSnapshot = JSON.stringify(watchedValues || {});
+  const mesaIdsSeleccionados = Array.isArray(watchedValues?.mesaIds) ? watchedValues.mesaIds : [];
+  const mesasDisponibles = useMemo(() => {
+    const sectorId = Number(sectorIdActual);
+    return mesas.filter((mesa) =>
+      mesa.esGeneral === true || (mesa.sectorId != null && Number(mesa.sectorId) === sectorId)
+    );
+  }, [mesas, sectorIdActual]);
+  const idsValidos = useMemo(
+    () => new Set(mesasDisponibles.map((mesa) => Number(mesa.id))),
+    [mesasDisponibles]
+  );
+  const panelRef = useRef(null);
+  useDialogA11y(panelRef, { onClose });
+
+  useEffect(() => {
+    if (!esEdicion || !tramite?.id) return undefined;
+    let activo = true;
+    (async () => {
+      try {
+        const detalle = await obtenerTramite(tramite.id);
+        if (activo) reset(toFormValues(detalle));
+      } catch (err) {
+        if (activo) setDetalleError(apiErrorMessage(err));
+      } finally {
+        if (activo) setDetalleCargando(false);
+      }
+    })();
+    return () => {
+      activo = false;
+    };
+  }, [esEdicion, tramite?.id, reset]);
+
+  useEffect(() => {
+    if (!sectorIdActual) return;
+    const actuales = (getValues("mesaIds") || []).map(String);
+    const filtrados = actuales.filter((id) => idsValidos.has(Number(id)));
+    if (filtrados.length !== actuales.length) {
+      setValue("mesaIds", filtrados, { shouldDirty: true });
+    }
+  }, [sectorIdActual, idsValidos, getValues, setValue]);
 
   useEffect(() => {
     if (esEdicion || !draftKey) return undefined;
@@ -173,6 +230,7 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
         descripcion: values.descripcion.trim(),
         costo: values.costo === "" ? null : Number(values.costo),
         sectorId: Number(values.sectorId),
+        mesaIds: [...new Set((values.mesaIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))],
         requisitos: values.requisitos.map((r) => {
           const out = { descripcion: r.descripcion.trim() };
           if (r.dondeSeConsigue?.trim()) out.dondeSeConsigue = r.dondeSeConsigue.trim();
@@ -204,10 +262,17 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm animate-fade-in p-4">
-      <div className="card card-border w-full max-w-3xl max-h-[90vh] flex flex-col animate-scale-in">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tramite-form-title"
+        tabIndex={-1}
+        className="card card-border w-full max-w-3xl max-h-[90vh] flex flex-col animate-scale-in outline-none"
+      >
         <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-sm font-semibold text-ink m-0">
+            <h2 id="tramite-form-title" className="text-sm font-semibold text-ink m-0">
               {esEdicion ? "Editar trámite" : "Nuevo trámite"}
             </h2>
             <p className="text-[11px] text-muted m-0 mt-0.5">
@@ -235,6 +300,15 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="p-5 overflow-y-auto space-y-4">
+          {detalleCargando && (
+            <p aria-live="polite" className="text-xs text-muted m-0">Cargando detalle del trámite…</p>
+          )}
+          {detalleError && (
+            <div className="rounded-lg border border-bad/30 bg-bad/5 px-3 py-2.5 text-xs text-bad">
+              No se pudo cargar el detalle: {detalleError}. Cerrá el formulario y volvé a intentar.
+            </div>
+          )}
+          <fieldset disabled={detalleCargando || Boolean(detalleError)} className="space-y-4 border-none p-0 m-0 min-w-0">
           <div>
             <label className="text-xs font-medium text-muted mb-1 block">Nombre *</label>
             <input {...register("nombre")} className={inputClass("nombre")} placeholder="Ej: Jubilación ordinaria" />
@@ -277,12 +351,52 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
           </div>
 
           <div className="border-t border-line pt-4">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <span id="mesas-form-label" className="text-xs font-semibold text-ink">Mesas de entrada (opcional)</span>
+              <span className="text-[10px] text-faint shrink-0">{mesaIdsSeleccionados.length} seleccionada(s)</span>
+            </div>
+            {!sectorIdActual && (
+              <p className="text-[11px] text-muted m-0">Elegí un sector para ver las mesas disponibles.</p>
+            )}
+            {sectorIdActual && mesasDisponibles.length === 0 && (
+              <p className="text-[11px] text-muted m-0">
+                No hay mesas cargadas para este sector. Podés crearlas en “Mesas de entrada”.
+              </p>
+            )}
+            {sectorIdActual && mesasDisponibles.length > 0 && (
+              <div role="group" aria-labelledby="mesas-form-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {mesasDisponibles.map((mesa) => (
+                  <label
+                    key={mesa.id}
+                    className="flex items-start gap-2 rounded-lg border border-line bg-soft/40 px-3 py-2.5 cursor-pointer hover:bg-mist/50 transition-colors min-h-11"
+                  >
+                    <input
+                      type="checkbox"
+                      value={String(mesa.id)}
+                      {...register("mesaIds")}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)] cursor-pointer"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-ink truncate">{mesa.nombre}</span>
+                      <span className="block text-[10px] text-muted">
+                        {mesa.esGeneral ? "General" : mesa.sector?.nombre || "Sector"}
+                        {mesa.localidad ? ` · ${mesa.localidad}` : ""}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {errors.mesaIds && <p className="text-[10px] text-bad mt-1 m-0">{errors.mesaIds.message || "Revisá las mesas seleccionadas."}</p>}
+          </div>
+
+          <div className="border-t border-line pt-4">
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-semibold text-ink m-0">Requisitos</label>
               <button
                 type="button"
                 onClick={() => append({ descripcion: "", dondeSeConsigue: "", costo: "" })}
-                className="btn-ghost text-xs py-1! px-2.5!"
+                className="btn-ghost text-xs min-h-10 px-2.5"
               >
                 + Agregar requisito
               </button>
@@ -338,6 +452,8 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
             </div>
           </div>
 
+          </fieldset>
+
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
             <div>
               {!esEdicion && initialDraft && (
@@ -350,8 +466,8 @@ export default function TramiteFormModal({ tramite = null, sectores = [], onClos
             <button type="button" onClick={onClose} className="btn-ghost text-xs" disabled={saving}>
               Cancelar
             </button>
-            <button type="submit" className="btn-primary text-xs" disabled={saving}>
-              {saving ? "Guardando…" : esEdicion ? "Guardar cambios" : "Crear trámite"}
+            <button type="submit" className="btn-primary text-xs" disabled={saving || detalleCargando || Boolean(detalleError)}>
+              {saving ? "Guardando…" : detalleCargando ? "Cargando…" : esEdicion ? "Guardar cambios" : "Crear trámite"}
             </button>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { useAdmin } from "../../context/AdminContext";
 import { useMetricas } from "../../hooks/useMetricas";
 import { useTramites } from "../../hooks/useTramites";
 import { useCuentas } from "../../hooks/useCuentas";
+import { agruparQuejasPorMotivo } from "../../utils/metricas";
 import { StatsSkeleton } from "./Skeleton";
 import {
   Badge,
@@ -66,10 +67,17 @@ export default function Dashboard() {
   const { cuentas } = useCuentas(isSuperUser);
 
   const respuestas = metricas.resumen?.respuestas || {};
+  const aclaraciones = metricas.resumen?.aclaraciones;
   const satisfaccion = metricas.calificaciones?.satisfaccion;
-  const motivos = metricas.calificaciones?.porMotivo || [];
-  const totalMotivos = metricas.calificaciones?.noUtiles || 0;
+  const quejasPorTramite = metricas.calificaciones?.porTramite || [];
+  const motivos = isSuperUser
+    ? metricas.calificaciones?.porMotivo || []
+    : agruparQuejasPorMotivo(quejasPorTramite);
+  const totalMotivos = isSuperUser
+    ? metricas.calificaciones?.noUtiles || 0
+    : quejasPorTramite.reduce((total, tramite) => total + (tramite.noUtiles || 0), 0);
   const porTramite = metricas.porTramite || [];
+  const rankingQuejas = [...quejasPorTramite].sort((a, b) => b.noUtiles - a.noUtiles);
   const ranking = useMemo(
     () =>
       [...(metricas.calificaciones?.porTramite || [])]
@@ -78,6 +86,7 @@ export default function Dashboard() {
         .slice(0, 5),
     [metricas.calificaciones]
   );
+  const maxQuejas = Math.max(1, ...rankingQuejas.map((item) => item.noUtiles || 0));
   const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
 
   const accesos = [
@@ -124,19 +133,30 @@ export default function Dashboard() {
         <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{errorMetricas}</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <StatCard
               label={isSuperUser ? "Usuarios registrados" : "Trámites a cargo"}
               value={isSuperUser ? cuentas.length : tramites.length}
               tone="brand"
             />
             <StatCard label="Respuestas" value={respuestas.total || 0} tone="info" />
-            <StatCard label="Sin respuesta" value={respuestas.sinRespuesta ?? 0} tone="warn" />
+            <StatCard
+              label="Sin respuesta"
+              value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
+              tone="warn"
+              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Aclaraciones"
+              value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
+              tone="muted"
+              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
             <StatCard
               label="Satisfacción"
-              value={satisfaccion ?? 0}
+              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
               tone="ok"
-              hint={satisfaccion != null ? `${satisfaccion} %` : "Sin datos"}
+              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
             />
           </div>
 
@@ -162,25 +182,44 @@ export default function Dashboard() {
               )}
             </PanelCard>
 
-            <PanelCard title="Mejor valorados" description="Trámites con mayor porcentaje de respuestas útiles.">
-              {ranking.length === 0 ? (
-                <EmptyState title="Sin calificaciones" description="Todavía no hay datos suficientes." />
-              ) : (
-                <ol className="m-0 p-0 list-none space-y-2.5">
-                  {ranking.map((fila, index) => (
-                    <li key={fila.tramiteId} className="flex items-center gap-3">
-                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand/10 text-brand-deep text-xs font-bold shrink-0">
-                        {index + 1}
-                      </span>
-                      <span className="flex-1 min-w-0 text-xs text-ink truncate">
-                        {fila.nombre || "Sin nombre"}
-                      </span>
-                      <Badge tone="bg-ok/10 text-ok">{fila.satisfaccion} %</Badge>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </PanelCard>
+            {isSuperUser ? (
+              <PanelCard title="Mejor valorados" description="Trámites con mayor porcentaje de respuestas útiles.">
+                {ranking.length === 0 ? (
+                  <EmptyState title="Sin calificaciones" description="Todavía no hay datos suficientes." />
+                ) : (
+                  <ol className="m-0 p-0 list-none space-y-2.5">
+                    {ranking.map((fila, index) => (
+                      <li key={fila.tramiteId} className="flex items-center gap-3">
+                        <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand/10 text-brand-deep text-xs font-bold shrink-0">
+                          {index + 1}
+                        </span>
+                        <span className="flex-1 min-w-0 text-xs text-ink truncate">
+                          {fila.nombre || "Sin nombre"}
+                        </span>
+                        <Badge tone="bg-ok/10 text-ok">{fila.satisfaccion} %</Badge>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </PanelCard>
+            ) : (
+              <PanelCard title="Quejas por trámite" description="Respuestas no útiles en los trámites de tu sector.">
+                {rankingQuejas.length === 0 ? (
+                  <EmptyState title="Sin quejas" description="No hay quejas en el período consultado." />
+                ) : (
+                  <div className="space-y-3.5">
+                    {rankingQuejas.slice(0, 6).map((fila) => (
+                      <BarRow
+                        key={fila.tramiteId}
+                        label={fila.nombre || "Sin nombre"}
+                        value={fila.noUtiles}
+                        max={maxQuejas}
+                      />
+                    ))}
+                  </div>
+                )}
+              </PanelCard>
+            )}
           </div>
 
           <PanelCard title="Accesos rápidos" description="Las herramientas que tu rol puede usar en el panel.">

@@ -1,26 +1,22 @@
 import { useState, useEffect, useRef } from "react";
+import portadaHero from "../../../images/portada-hero.jpg";
+import administracionHero from "../../../images/administracion_publica-hero.jpg";
 import "./HeroCinematicBackground.css";
 
 const SLIDES = [
   {
-    id: "capacitacion-publica",
-    src: "/imagenes/capacitacion-publica.svg",
-    alt: "Equipo de la administración pública participando en una capacitación",
+    id: "portada",
+    src: portadaHero,
+    width: 1600,
+    height: 986,
+    objectPosition: "center 36%",
   },
   {
-    id: "equipo-recursos-humanos",
-    src: "/imagenes/equipo-recursos-humanos.svg",
-    alt: "Equipo de Recursos Humanos colaborando en una oficina",
-  },
-  {
-    id: "atencion-ciudadana",
-    src: "/imagenes/atencion-ciudadana.svg",
-    alt: "Personal brindando atención y orientación a la ciudadanía",
-  },
-  {
-    id: "asistente-digital",
-    src: "/imagenes/asistente-digital.svg",
-    alt: "Asistente digital institucional en una interfaz de chat",
+    id: "administracion-publica",
+    src: administracionHero,
+    width: 681,
+    height: 453,
+    objectPosition: "center",
   },
 ];
 
@@ -61,8 +57,6 @@ export default function HeroCinematicBackground() {
     return () => mediaQuery.removeEventListener("change", handleChange);
   }, []);
 
-  // Las ilustraciones SVG locales son livianas y no dependen de servidores externos.
-
   // Rotación suave entre diapositivas si no hay reduced-motion
   useEffect(() => {
     if (isReducedMotion || isPaused) return;
@@ -93,9 +87,13 @@ export default function HeroCinematicBackground() {
             >
               <img
                 src={slide.src}
-                alt={slide.alt}
+                alt=""
+                width={slide.width}
+                height={slide.height}
+                style={{ objectPosition: slide.objectPosition }}
                 className="hero-cinematic-bg__image"
                 loading={index === 0 ? "eager" : "lazy"}
+                fetchPriority={index === 0 ? "high" : undefined}
                 decoding="async"
                 draggable={false}
               />

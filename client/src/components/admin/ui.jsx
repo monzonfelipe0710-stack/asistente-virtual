@@ -55,7 +55,7 @@ export function StatCard({ label, value, icon, tone = "brand", hint, delay = 0 }
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-widest text-muted m-0 truncate">{label}</p>
           <p className="mt-2 text-3xl font-bold text-ink leading-none">
-            <CountUp value={value} />
+            {typeof value === "number" ? <CountUp value={value} /> : value}
           </p>
           {hint && <p className="text-xs text-faint mt-1.5 m-0">{hint}</p>}
         </div>

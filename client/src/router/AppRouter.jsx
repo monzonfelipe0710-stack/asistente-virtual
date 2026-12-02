@@ -92,7 +92,6 @@ function RouteTransition() {
     const raf = requestAnimationFrame(() => setPhase("exit"));
     const timeout = setTimeout(() => {
       setDisplayLocation(location);
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       setPhase("enter");
     }, EXIT_MS);
 
@@ -103,8 +102,37 @@ function RouteTransition() {
   }, [location, reduceMotion]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-  }, [displayLocation.key]);
+    // Lleva al ancla solicitada (#preguntas, etc.) o al inicio de la página.
+    // Reintenta brevemente por si la ruta destino todavía se está montando.
+    const hash = displayLocation.hash;
+    let cancelled = false;
+    let attempts = 0;
+    let timer;
+
+    function tryScroll() {
+      if (cancelled) return;
+      if (hash) {
+        const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+        if (target) {
+          target.scrollIntoView({ behavior: "auto", block: "start" });
+          return;
+        }
+        if (attempts < 60) {
+          attempts += 1;
+          timer = window.setTimeout(tryScroll, 50);
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    }
+
+    const frame = requestAnimationFrame(tryScroll);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [displayLocation.key, displayLocation.hash]);
 
   const animationClass =
     phase === "exit" && !reduceMotion

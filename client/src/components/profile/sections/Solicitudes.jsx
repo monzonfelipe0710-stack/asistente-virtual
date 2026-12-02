@@ -70,7 +70,7 @@ export default function Solicitudes() {
         </div>
       )}
 
-      <DetailModal open={!!detail} onClose={() => setDetail(null)}>
+      <DetailModal open={!!detail} onClose={() => setDetail(null)} label="Solicitud de acceso">
         {detail && (
           <>
             <div className="flex items-start justify-between px-5 pt-4 pb-3 border-b border-line shrink-0">

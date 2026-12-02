@@ -2,77 +2,39 @@ import { useEffect, useRef, useState } from "react";
 import ChatBotAvatar from "../ChatBotAvatar";
 import MessageBubble from "../ciudadano/MessageBubble";
 
-// Recorrido ilustrativo: consulta de un trámite, envío de una captura,
-// orientación contextual y una consulta que requiere más información.
+// Recorrido ilustrativo de una conversación de orientación sobre trámites.
 const CONVERSATION = [
   {
     id: "demo-user-1",
     type: "user",
     text: "Hola, necesito saber si mi trámite está bien presentado.",
-    attachment: false,
   },
   {
     id: "demo-bot-1",
     type: "bot",
-    text: "¡Hola! Claro que sí. Podés contarme de qué trámite se trata o compartir una captura para que pueda orientarte mejor.",
+    text: "¡Hola! Claro que sí. Contame de qué trámite se trata y qué información necesitás revisar.",
   },
   {
     id: "demo-user-2",
     type: "user",
-    text: "Te comparto la captura que me aparece.",
-    attachment: true,
+    text: "¿Qué documentación necesito para la licencia anual?",
   },
   {
     id: "demo-bot-2",
     type: "bot",
-    text: "Gracias por compartirla. Puedo ayudarte a interpretar la información visible y orientarte sobre los próximos pasos. Para confirmar el estado oficial del expediente, vas a necesitar consultarlo en la mesa de entrada correspondiente.",
+    text: "Puedo orientarte sobre la Licencia anual ordinaria. Los requisitos y la documentación dependen de la información publicada para ese trámite. Si querés, podemos revisar juntos los datos disponibles antes de que inicies la gestión.",
   },
   {
     id: "demo-user-3",
     type: "user",
-    text: "¿Y qué documentación necesito para la licencia anual?",
+    text: "También necesito un certificado. ¿Cuál debería pedir?",
   },
   {
     id: "demo-bot-3",
     type: "bot",
-    text: "Puedo orientarte sobre la Licencia anual ordinaria. Los requisitos y la documentación dependen de la información publicada para ese trámite. Si querés, podemos revisar juntos los datos disponibles antes de que inicies la gestión.",
-  },
-  {
-    id: "demo-user-4",
-    type: "user",
-    text: "También necesito un certificado. ¿Cuál debería pedir?",
-  },
-  {
-    id: "demo-bot-4",
-    type: "bot",
     text: "Hay distintas opciones según lo que necesites acreditar. ¿Buscás el Certificado de servicios o la Constancia de trabajo?",
   },
 ];
-
-function AttachmentPreview() {
-  return (
-    <div className="home-chat-preview__attachment" role="img" aria-label="Captura ilustrativa de una pantalla de trámite adjunta">
-      <div className="home-chat-preview__attachment-thumb">
-        <div className="home-chat-preview__fake-top"><span /><span /><span /></div>
-        <div className="home-chat-preview__fake-page">
-          <span className="home-chat-preview__fake-kicker">PORTAL DE TRÁMITES</span>
-          <span className="home-chat-preview__fake-title" />
-          <span className="home-chat-preview__fake-line home-chat-preview__fake-line--wide" />
-          <span className="home-chat-preview__fake-line" />
-          <span className="home-chat-preview__fake-status"><i /> Solicitud recibida</span>
-          <span className="home-chat-preview__fake-line home-chat-preview__fake-line--short" />
-        </div>
-      </div>
-      <div className="home-chat-preview__attachment-info">
-        <span className="home-chat-preview__attachment-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M14 2v6h6M8 13h8M8 17h5"/></svg>
-        </span>
-        <span><strong>Captura_tramite.png</strong><small>Imagen adjunta · Ejemplo</small></span>
-        <svg className="home-chat-preview__attachment-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m5 12 4 4L19 6"/></svg>
-      </div>
-    </div>
-  );
-}
 
 export default function InteractiveChatMockup() {
   const [step, setStep] = useState(0);
@@ -80,6 +42,7 @@ export default function InteractiveChatMockup() {
   const [draft, setDraft] = useState("");
   const [typedText, setTypedText] = useState("");
   const [sentMessages, setSentMessages] = useState([]);
+  const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(() =>
     typeof window !== "undefined" &&
     (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false)
@@ -97,7 +60,7 @@ export default function InteractiveChatMockup() {
   }, []);
 
   useEffect(() => {
-    if (reduced) return undefined;
+    if (reduced || paused) return undefined;
     const current = CONVERSATION[step];
 
     if (!current) {
@@ -114,9 +77,11 @@ export default function InteractiveChatMockup() {
 
     if (current.type === "user") {
       if (phase === "idle") {
-        setDraft("");
-        sentRef.current = false;
-        setPhase("composing");
+        // Diferimos el cambio de estado para no encadenar renders sincrónicos.
+        timerRef.current = window.setTimeout(() => {
+          sentRef.current = false;
+          setPhase("composing");
+        }, 360);
       } else if (phase === "composing" && draft.length < current.text.length) {
         timerRef.current = window.setTimeout(() => {
           setDraft(current.text.slice(0, Math.min(current.text.length, draft.length + 2)));
@@ -157,7 +122,7 @@ export default function InteractiveChatMockup() {
     }
 
     return () => window.clearTimeout(timerRef.current);
-  }, [step, phase, draft, typedText, reduced]);
+  }, [step, phase, draft, typedText, reduced, paused]);
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
@@ -185,6 +150,13 @@ export default function InteractiveChatMockup() {
 
   const current = CONVERSATION[step];
   const visibleMessages = reduced ? CONVERSATION : sentMessages;
+  const announcement = (() => {
+    const items = reduced ? CONVERSATION : sentMessages;
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (items[i].type === "bot") return items[i].text;
+    }
+    return "";
+  })();
   const showingThinking = !reduced && current?.type === "bot" && phase === "thinking";
   const isComposing = !reduced && current?.type === "user" && ["composing", "ready", "sending"].includes(phase);
 
@@ -198,16 +170,36 @@ export default function InteractiveChatMockup() {
               <h3 className="m-0 text-sm font-bold text-ink">ChatAP</h3>
               <span className="rounded-full border border-line bg-mist px-2 py-0.5 text-[10px] font-semibold text-muted">Ejemplo ilustrativo</span>
             </div>
-            <p className="m-0 text-xs text-muted">Administración Pública de Formosa</p>
+            <p className="m-0 text-xs text-muted">Subsecretaría de Recursos Humanos · Formosa</p>
           </div>
         </div>
-        <button type="button" onClick={replay} className="home-chat-preview__replay" aria-label="Repetir ejemplo">
-          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12a9 9 0 019-9 9.75 9.75 0 016.7 2.7L21 8m0 0V3m0 5h-5M21 12a9 9 0 01-9 9 9.75 9.75 0 00-6.7-2.7L3 16m0 0v5m0-5h5" /></svg>
-          <span>Repetir</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {!reduced && (
+            <button
+              type="button"
+              onClick={() => setPaused((value) => !value)}
+              className="home-chat-preview__replay"
+              aria-label={paused ? "Reanudar ejemplo" : "Pausar ejemplo"}
+              aria-pressed={paused}
+            >
+              {paused ? (
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              ) : (
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+              )}
+              <span>{paused ? "Reanudar" : "Pausar"}</span>
+            </button>
+          )}
+          <button type="button" onClick={replay} className="home-chat-preview__replay" aria-label="Repetir ejemplo">
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12a9 9 0 019-9 9.75 9.75 0 016.7 2.7L21 8m0 0V3m0 5h-5M21 12a9 9 0 01-9 9 9.75 9.75 0 00-6.7-2.7L3 16m0 0v5m0-5h5" /></svg>
+            <span>Repetir</span>
+          </button>
+        </div>
       </header>
 
-      <div ref={messagesRef} className="home-chat-preview__messages" aria-live="polite">
+      <p className="sr-only" role="status" aria-live="polite">{announcement ? `ChatAP: ${announcement}` : ""}</p>
+
+      <div ref={messagesRef} className="home-chat-preview__messages">
         {visibleMessages.map((message) => (
           <div key={message.id} className={message.type === "user" ? "home-chat-preview__sent-group" : undefined}>
             <MessageBubble
@@ -219,7 +211,6 @@ export default function InteractiveChatMockup() {
               onChecklist={() => {}}
               onRate={() => {}}
             />
-            {message.type === "user" && message.attachment && <AttachmentPreview />}
           </div>
         ))}
         {!reduced && current?.type === "bot" && phase === "writing" && (

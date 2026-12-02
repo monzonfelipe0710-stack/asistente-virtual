@@ -93,7 +93,7 @@ export default function Documentos() {
 
   async function descargar(doc) {
     try {
-      const { url } = await obtenerUrlDescarga(tramiteId, doc.id);
+      const url = obtenerUrlDescarga(doc.id);
       if (url) window.open(url, "_blank", "noopener");
     } catch (err) {
       addToast(apiErrorMessage(err), "error");

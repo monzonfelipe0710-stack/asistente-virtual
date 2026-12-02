@@ -33,6 +33,12 @@ const sections = [
     title: "GESTIÓN",
     items: [
       {
+        to: "/admin/mesas",
+        label: "Mesas de entrada",
+        perm: "mesas",
+        icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 11h.01M15 11h.01",
+      },
+      {
         to: "/admin/usuarios",
         label: "Usuarios",
         perm: "usuarios",
@@ -60,6 +66,12 @@ const sections = [
         label: "Reportes",
         perm: "reportes",
         icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
+      },
+      {
+        to: "/admin/modelo-chat",
+        label: "Modelo de chat",
+        perm: "modelo_chat",
+        icon: "M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z",
       },
     ],
   },

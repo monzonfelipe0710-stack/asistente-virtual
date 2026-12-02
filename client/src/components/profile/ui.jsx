@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import useDialogA11y from "../../hooks/useDialogA11y";
+
 export function Icon({ path, className = "w-5 h-5" }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,15 +42,24 @@ export function Pill({ children, tone = "bg-mist text-muted border border-line" 
   );
 }
 
-export function DetailModal({ open, onClose, children, width = "max-w-xl" }) {
+export function DetailModal({ open, onClose, children, width = "max-w-xl", label = "Detalle" }) {
+  const panelRef = useRef(null);
+  useDialogA11y(panelRef, { onClose, active: open });
+
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
       onClick={onClose}
     >
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" aria-hidden="true" />
       <div
-        className={`card w-full ${width} p-0 overflow-hidden animate-scale-in shadow-2xl max-h-[calc(100vh-2rem)] flex flex-col`}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        className={`relative card w-full ${width} p-0 overflow-hidden animate-scale-in shadow-2xl max-h-[calc(100vh-2rem)] flex flex-col outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

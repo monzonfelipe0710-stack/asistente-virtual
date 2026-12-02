@@ -10,11 +10,12 @@ export async function resumenConsultas() {
   return data;
 }
 
-export async function calificarConsulta(id, calificacion, { publico = false, motivo = "" } = {}) {
-  const endpoint = publico
-    ? `/api/consultas/${id}/calificar-publica`
-    : `/api/consultas/${id}/calificar`;
-  const { data } = await api.patch(endpoint, { calificacion, motivo: motivo || undefined });
+export async function calificarConsulta(id, calificacion, { token = null, motivo = "" } = {}) {
+  const { data } = await api.patch(`/api/consultas/${id}/calificar`, {
+    calificacion,
+    motivo: motivo || undefined,
+    token: token || undefined,
+  });
   return data;
 }
 

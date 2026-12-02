@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { crearUsuario } from "../../services/usuarios";
 import { listar as listarSectores } from "../../services/sectores";
 import { apiErrorMessage } from "../../lib/api";
 import { useToast } from "../common/Toast";
+import useDialogA11y from "../../hooks/useDialogA11y";
 
 const ROLES = [
   { value: "ADMINISTRADOR", label: "Empleado" },
@@ -38,6 +39,8 @@ export default function NuevoUsuarioModal({ onClose, onSaved }) {
   const [sectores, setSectores] = useState([]);
   const [sectorIds, setSectorIds] = useState([]);
   const [saving, setSaving] = useState(false);
+  const panelRef = useRef(null);
+  useDialogA11y(panelRef, { onClose });
 
   useEffect(() => {
     let activo = true;
@@ -109,10 +112,12 @@ export default function NuevoUsuarioModal({ onClose, onSaved }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm animate-fade-in p-4">
       <div
-        className="card card-border w-full max-w-lg animate-scale-in max-h-[90vh] flex flex-col"
+        ref={panelRef}
+        className="card card-border w-full max-w-lg animate-scale-in max-h-[90vh] flex flex-col outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="nuevo-usuario-title"
+        tabIndex={-1}
       >
         <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
           <div>

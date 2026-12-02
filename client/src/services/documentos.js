@@ -3,7 +3,6 @@ import { api } from "../lib/api";
 /**
  * Documentos de un trámite. Forma: { id, nombre, archivo, tipo, createdAt, tramiteId }.
  * `archivo` es la key en R2, NO una URL.
- * La descarga devuelve { url } (URL firmada, válida 5 minutos), no el archivo.
  */
 
 /** GET /api/tramites/:id/documentos — auth. Más nuevo primero. [] si el trámite no existe. */
@@ -24,12 +23,9 @@ export async function subir(tramiteId, { archivo, nombre } = {}) {
   return data;
 }
 
-/** GET /api/tramites/:id/documentos/:docId/descargar — auth. Devuelve { url } firmada (5 min). */
-export async function obtenerUrlDescarga(tramiteId, docId) {
-  const { data } = await api.get(
-    `/api/tramites/${tramiteId}/documentos/${docId}/descargar`
-  );
-  return data;
+/** GET /api/documentos/:id/descargar — descarga el archivo o redirige al enlace externo. */
+export function obtenerUrlDescarga(docId) {
+  return api.getUri({ url: `/api/documentos/${docId}/descargar` });
 }
 
 /** DELETE /api/tramites/:id/documentos/:docId — ADMINISTRADOR y dueño. 204. */

@@ -23,6 +23,11 @@ export const PERMISSIONS = {
     label: "Trámites",
     desc: "Crear, editar y eliminar trámites.",
   },
+  mesas: {
+    key: "mesas",
+    label: "Mesas de entrada",
+    desc: "Ver y gestionar los lugares de atención de los trámites.",
+  },
   usuarios: {
     key: "usuarios",
     label: "Usuarios",
@@ -43,6 +48,11 @@ export const PERMISSIONS = {
     label: "Reportes",
     desc: "Exportar métricas de consultas.",
   },
+  modelo_chat: {
+    key: "modelo_chat",
+    label: "Modelo de chat",
+    desc: "Elegir el modelo de IA que responde y revisar su historial.",
+  },
 };
 
 export const PERMISSION_LABELS = PERMISSIONS;
@@ -51,13 +61,16 @@ const ROLE_PERMISSIONS = {
   SUPERUSUARIO: [
     "dashboard",
     "solicitudes",
+    "mesas",
     "usuarios",
     "calificaciones",
     "reportes",
+    "modelo_chat",
   ],
   ADMINISTRADOR: [
     "dashboard",
     "tramites",
+    "mesas",
     "documentos",
     "calificaciones",
     "reportes",

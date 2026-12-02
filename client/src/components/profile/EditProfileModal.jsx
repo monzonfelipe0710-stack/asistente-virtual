@@ -47,7 +47,7 @@ export default function EditProfileModal({ open, onClose, saved }) {
   }
 
   return (
-    <DetailModal open={open} onClose={onClose} width="max-w-lg">
+    <DetailModal open={open} onClose={onClose} width="max-w-lg" label="Editar perfil">
       <div className="flex items-start justify-between px-5 pt-4 pb-3 border-b border-line shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-brand-deep/10 text-brand-deep">

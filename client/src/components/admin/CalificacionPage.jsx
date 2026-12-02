@@ -15,6 +15,9 @@ import {
 import { formatDate } from "../../utils/date";
 import { downloadCsv } from "../../lib/adminCsv";
 import { apiErrorMessage } from "../../lib/api";
+import { useAdmin } from "../../context/AdminContext";
+import * as metricasService from "../../services/metricas";
+import { agruparQuejasPorMotivo } from "../../utils/metricas";
 
 const LIMITE = 10;
 
@@ -25,6 +28,7 @@ function truncar(texto, max = 160) {
 
 export default function CalificacionPage() {
   const addToast = useToast();
+  const { isSuperUser } = useAdmin();
   const { tramites } = useTramites();
   const [filtros, setFiltros] = useState({ desde: "", hasta: "", tramiteId: "" });
   const [page, setPage] = useState(1);
@@ -40,20 +44,24 @@ export default function CalificacionPage() {
 
   const cargar = useCallback(async () => {
     try {
-      const respuesta = await listarCalificaciones({
+      const parametros = {
         ...filtros,
         tramiteId: filtros.tramiteId || undefined,
         page,
         limit: LIMITE,
-      });
-      setData(respuesta);
+      };
+      const [respuesta, metricasEmpleado] = await Promise.all([
+        listarCalificaciones(parametros),
+        isSuperUser ? Promise.resolve(null) : metricasService.calificaciones(parametros),
+      ]);
+      setData({ ...respuesta, metricasEmpleado });
       setError("");
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [filtros, page]);
+  }, [filtros, isSuperUser, page]);
 
   useEffect(() => {
     Promise.resolve().then(cargar);
@@ -73,23 +81,35 @@ export default function CalificacionPage() {
 
   function exportar() {
     const items = data?.items || [];
-    downloadCsv(
-      "calificaciones.csv",
-      ["Fecha", "Trámite", "Calificación", "Motivo", "Consulta"],
-      items.map((item) => [
+    const filas = items.map((item) => {
+      const tramiteId = item.tramite?.id ?? item.tramiteId;
+      const tramiteNombre = item.tramite?.nombre || nombresTramites.get(tramiteId) || "Sin trámite";
+      const fila = [
         formatDate(item.fecha),
-        nombresTramites.get(item.tramiteId) || "Sin trámite",
+        tramiteNombre,
         item.calificacion === 1 ? "Útil" : "No útil",
         item.motivoCalificacion || "",
-        item.textoConsulta || "",
-      ])
+      ];
+      if (isSuperUser) fila.push(item.textoConsulta || "");
+      return fila;
+    });
+    downloadCsv(
+      "calificaciones.csv",
+      isSuperUser
+        ? ["Fecha", "Trámite", "Calificación", "Motivo", "Consulta"]
+        : ["Fecha", "Trámite", "Calificación", "Motivo"],
+      filas
     );
     addToast("Calificaciones exportadas.", "success");
   }
 
   const resumen = data?.resumen || {};
-  const motivos = resumen.porMotivo || [];
-  const topicos = resumen.porTopico || [];
+  const quejasPorTramite = data?.metricasEmpleado?.porTramite || [];
+  const motivos = isSuperUser
+    ? resumen.porMotivo || []
+    : agruparQuejasPorMotivo(quejasPorTramite);
+  const topicos = isSuperUser ? resumen.porTopico || [] : [];
+  const totalQuejas = quejasPorTramite.reduce((total, tramite) => total + (tramite.noUtiles || 0), 0);
   const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
   const maxTopico = Math.max(1, ...topicos.map((item) => item.cantidad || 0));
   const totalPages = Math.max(Math.ceil((data?.total || 0) / LIMITE), 1);
@@ -98,7 +118,9 @@ export default function CalificacionPage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Calificaciones"
-        description="Analizá cómo evalúan los ciudadanos las respuestas del asistente y detectá dónde hay que mejorar."
+        description={isSuperUser
+          ? "Analizá cómo evalúan los ciudadanos las respuestas del asistente y detectá dónde hay que mejorar."
+          : "Revisá las quejas recibidas en los trámites de tu sector."}
       >
         <button type="button" onClick={exportar} className="btn-ghost text-xs" disabled={!data?.items?.length}>
           Exportar CSV
@@ -114,7 +136,7 @@ export default function CalificacionPage() {
           <label htmlFor="calif-hasta" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Hasta</label>
           <input id="calif-hasta" type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} className="input-field text-sm" />
         </div>
-        <div className="min-w-48 flex-1">
+        {isSuperUser && <div className="min-w-48 flex-1">
           <label htmlFor="calif-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
           <select id="calif-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
             <option value="">Todos los trámites</option>
@@ -122,19 +144,19 @@ export default function CalificacionPage() {
               <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
             ))}
           </select>
-        </div>
+        </div>}
         <button type="button" onClick={limpiar} className="btn-ghost text-xs">Limpiar</button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard label="Calificaciones" value={resumen.total || 0} tone="brand" />
-        <StatCard label="Útiles" value={resumen.utiles || 0} tone="ok" />
-        <StatCard label="No útiles" value={resumen.noUtiles || 0} tone="bad" />
+        <StatCard label={isSuperUser ? "Calificaciones" : "Quejas"} value={isSuperUser ? resumen.total || 0 : totalQuejas} tone="brand" />
+        <StatCard label="Útiles" value={isSuperUser ? resumen.utiles || 0 : "n/a"} tone="ok" />
+        <StatCard label="No útiles" value={isSuperUser ? resumen.noUtiles || 0 : totalQuejas} tone="bad" />
         <StatCard
           label="Satisfacción"
-          value={resumen.satisfaccion ?? 0}
+          value={isSuperUser ? resumen.satisfaccion ?? 0 : "n/a"}
           tone="info"
-          hint={resumen.satisfaccion != null ? `${resumen.satisfaccion} %` : "Sin datos"}
+          hint={isSuperUser ? (resumen.satisfaccion != null ? `${resumen.satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
         />
       </div>
 
@@ -150,17 +172,36 @@ export default function CalificacionPage() {
             </div>
           )}
         </PanelCard>
-        <PanelCard title="Temas detectados" description="Clasificación automática de las consultas calificadas.">
-          {topicos.length === 0 ? (
-            <p className="text-xs text-muted m-0">No hay temas registrados en el período.</p>
-          ) : (
-            <div className="space-y-3">
-              {topicos.slice(0, 6).map((item) => (
-                <BarRow key={item.topico} label={item.topico} value={item.cantidad} max={maxTopico} />
-              ))}
-            </div>
-          )}
-        </PanelCard>
+        {isSuperUser ? (
+          <PanelCard title="Temas detectados" description="Clasificación automática de las consultas calificadas.">
+            {topicos.length === 0 ? (
+              <p className="text-xs text-muted m-0">No hay temas registrados en el período.</p>
+            ) : (
+              <div className="space-y-3">
+                {topicos.slice(0, 6).map((item) => (
+                  <BarRow key={item.topico} label={item.topico} value={item.cantidad} max={maxTopico} />
+                ))}
+              </div>
+            )}
+          </PanelCard>
+        ) : (
+          <PanelCard title="Quejas por trámite" description="Trámites con quejas, de mayor a menor cantidad.">
+            {quejasPorTramite.length === 0 ? (
+              <p className="text-xs text-muted m-0">No hay quejas en el período.</p>
+            ) : (
+              <div className="space-y-3">
+                {quejasPorTramite.map((item) => (
+                  <BarRow
+                    key={item.tramiteId}
+                    label={item.nombre}
+                    value={item.noUtiles}
+                    max={Math.max(1, ...quejasPorTramite.map((tramite) => tramite.noUtiles || 0))}
+                  />
+                ))}
+              </div>
+            )}
+          </PanelCard>
+        )}
       </div>
 
       <div className="card card-border overflow-hidden">
@@ -178,7 +219,7 @@ export default function CalificacionPage() {
                   <tr className="bg-mist/60 text-[10px] font-bold uppercase tracking-widest text-muted">
                     <th className="px-5 py-3">Fecha</th>
                     <th className="px-5 py-3">Trámite</th>
-                    <th className="px-5 py-3">Consulta</th>
+                    {isSuperUser && <th className="px-5 py-3">Consulta</th>}
                     <th className="px-5 py-3">Calificación</th>
                     <th className="px-5 py-3">Motivo</th>
                   </tr>
@@ -187,10 +228,14 @@ export default function CalificacionPage() {
                   {data.items.map((item) => (
                     <tr key={item.id} className="hover:bg-mist/40 transition-colors align-top">
                       <td className="px-5 py-3.5 text-xs text-muted whitespace-nowrap">{formatDate(item.fecha)}</td>
-                      <td className="px-5 py-3.5 text-xs text-ink">{nombresTramites.get(item.tramiteId) || "—"}</td>
-                      <td className="px-5 py-3.5 text-xs text-muted max-w-xs" title={item.textoConsulta}>
-                        {truncar(item.textoConsulta)}
+                      <td className="px-5 py-3.5 text-xs text-ink">
+                        {item.tramite?.nombre || nombresTramites.get(item.tramite?.id ?? item.tramiteId) || "—"}
                       </td>
+                      {isSuperUser && (
+                        <td className="px-5 py-3.5 text-xs text-muted max-w-xs" title={item.textoConsulta}>
+                          {truncar(item.textoConsulta)}
+                        </td>
+                      )}
                       <td className="px-5 py-3.5">
                         <Badge tone={item.calificacion === 1 ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad"}>
                           {item.calificacion === 1 ? "Útil" : "No útil"}

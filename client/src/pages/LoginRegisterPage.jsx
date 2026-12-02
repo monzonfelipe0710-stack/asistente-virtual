@@ -94,11 +94,11 @@ export default function LoginRegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [recoveryPending, setRecoveryPending] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
 
   const from = location.state?.from?.pathname || "/";
   const isLogin = mode === "login";
-  const requiresNameAndLastName = gender === "Otro" || gender === "Prefiero no decirlo";
-  const gmailFormatInvalid = !isLogin && email.trim().length > 0 && !/^[^\s@]+@gmail\.com$/i.test(email.trim());
+  const requiresNameAndLastName = !isLogin;
 
   // Envío de formulario estándar (Email + Contraseña)
   async function handleSubmit(e) {
@@ -163,16 +163,20 @@ export default function LoginRegisterPage() {
 
   async function handleRecovery(e) {
     e.preventDefault();
+    if (recoveryLoading) return;
     if (!email || !email.includes("@")) {
       toast("Ingresá un correo electrónico válido.", "error");
       return;
     }
     // El reseteo lo hace el backend (genera y valida un token por mail).
+    setRecoveryLoading(true);
     try {
       await requestPasswordReset(email);
       setRecoveryPending(true);
     } catch (err) {
       toast(apiErrorMessage(err, "No se pudo enviar el enlace de recuperación."), "error");
+    } finally {
+      setRecoveryLoading(false);
     }
   }
 
@@ -320,23 +324,27 @@ export default function LoginRegisterPage() {
                 {!recoveryPending ? (
                   <form onSubmit={handleRecovery} className="space-y-4">
                     <div>
-                      <label className="block text-sm font-semibold text-muted uppercase tracking-wider mb-1.5">
+                      <label htmlFor="recovery-email" className="block text-sm font-semibold text-muted uppercase tracking-wider mb-1.5">
                         Correo electrónico
                       </label>
                       <input
+                        id="recovery-email"
+                        name="email"
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="tucorreo@ejemplo.com"
+                        autoComplete="email"
                         className="w-full px-4 py-3 rounded-xl border border-line bg-card text-sm text-ink placeholder-faint focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20 transition-all"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="w-full py-3.5 rounded-full bg-brand-deep text-white dark:bg-white dark:text-black font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+                      disabled={recoveryLoading}
+                      className="w-full py-3.5 rounded-full bg-brand-deep text-white dark:bg-white dark:text-black font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Enviar enlace de recuperación
+                      {recoveryLoading ? "Enviando enlace…" : "Enviar enlace de recuperación"}
                     </button>
                   </form>
                 ) : (
@@ -472,9 +480,7 @@ export default function LoginRegisterPage() {
                         ))}
                       </div>
                       <p id="register-gender-hint" className="mt-1 text-[11px] text-muted">
-                        {requiresNameAndLastName
-                          ? "Para esta opción necesitamos tu nombre y apellido para verificar tu identidad con el padrón."
-                          : "Campo obligatorio. Tus datos se validan contra el padrón de turnos."}
+                        Campo obligatorio. Usamos tu DNI y género para verificar tu identidad.
                       </p>
                     </div>
                   </Collapse>
@@ -491,7 +497,8 @@ export default function LoginRegisterPage() {
                             id="register-nombre"
                             name="given-name"
                             type="text"
-                            required={!isLogin && requiresNameAndLastName}
+                            required={!isLogin}
+                            maxLength={60}
                             value={nombre}
                             onChange={(e) => setNombre(e.target.value)}
                             placeholder="Ej: Alex"
@@ -507,7 +514,8 @@ export default function LoginRegisterPage() {
                             id="register-apellido"
                             name="family-name"
                             type="text"
-                            required={!isLogin && requiresNameAndLastName}
+                            required={!isLogin}
+                            maxLength={60}
                             value={apellido}
                             onChange={(e) => setApellido(e.target.value)}
                             placeholder="Ej: Gómez"
@@ -524,25 +532,19 @@ export default function LoginRegisterPage() {
 
                   <div className="mb-4">
                     <label htmlFor="auth-email" className="block text-sm font-medium text-muted mb-1.5">
-                      {isLogin ? "DNI o correo electrónico" : "Correo electrónico (Gmail)"}
+                      {isLogin ? "DNI o correo electrónico" : "Correo electrónico"}
                     </label>
                     <input
                       id="auth-email"
-                      name="username"
+                      name={isLogin ? "username" : "email"}
                       type={isLogin ? "text" : "email"}
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={isLogin ? "30123456 o tucorreo@gmail.com" : "tucorreo@gmail.com"}
+                      placeholder={isLogin ? "30123456 o tucorreo@ejemplo.com" : "tucorreo@ejemplo.com"}
                       autoComplete={isLogin ? "username" : "email"}
-                      aria-describedby={gmailFormatInvalid ? "auth-email-format-warning" : undefined}
                       className="w-full px-4 py-3 rounded-xl border border-line bg-card text-sm text-ink placeholder-faint focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20 transition-all"
                     />
-                    {gmailFormatInvalid && (
-                      <p id="auth-email-format-warning" role="status" className="mt-1 text-xs font-medium text-amber-700">
-                        Ingresá un Gmail válido que termine en @gmail.com.
-                      </p>
-                    )}
                   </div>
 
                   <div className="mb-4">
