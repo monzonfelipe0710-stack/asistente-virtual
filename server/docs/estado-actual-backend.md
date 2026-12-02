@@ -1077,7 +1077,8 @@ registró ninguna evaluación y el modelo sigue deshabilitado.
   `top_k` dan 400 (el SDK 1.10 manda la versión `2026-10-21`: cualquier valor da 400, probado en vivo);
   0,10 / 0,50 por millón, lectura de caché 0,01 y escritura 0,125; con el pensamiento apagado o en
   `low` puede escribir texto tipo razonamiento en la respuesta.
-- **Perfil en el adaptador** (`anthropic.adapter.js`): dos configuraciones, `sin-razonamiento`
+- **Perfil** (`src/core/ai/anthropic/claude-haiku-5-5.js`, que carga `anthropic.adapter.js`; antes
+  del 01-12-2026 estaba dentro del adaptador): dos configuraciones, `sin-razonamiento`
   (disabled, effort low, por defecto) y `razonamiento-bajo` (adaptive, effort low, `max_tokens`
   4000); se elige con `parametros.configuracion` del modelo o, fuera de producción,
   `ANTHROPIC_CONFIGURACION_CHAT`. La corrección de tipeo va siempre sin pensamiento.
@@ -1128,6 +1129,77 @@ registró ninguna evaluación y el modelo sigue deshabilitado.
   perfil base.
 - **Gasto en Anthropic:** 0,57 USD la evaluación inicial y 1,42 USD el intento de mejora (Sonnet
   0,11, conjunto aparte 0,16, iteración 1 0,75, iteración 2 0,39).
+
+#### Último intento con Claude Haiku 5.5 (01-12-2026): tampoco alcanza
+
+Dos experimentos como máximo, sin `cache_control` (el prompt de OpenAI y Google no cambió). Una
+configuración contaba como que cumple solo con dos corridas completas seguidas dentro del criterio
+(el de arriba, sin el de costo); por eso cada una se cortó en cuanto falló la primera corrida.
+
+- **A, `razonamiento-medio`** (adaptive, effort `medium`, `max_tokens` 8000, sin instrucción
+  propia). La documentación de Anthropic (páginas de effort y "Prompting Claude Haiku 5.5",
+  verificadas el 01-12-2026) dice que `medium` es el valor por defecto y el punto de partida para la
+  mayoría de los trabajos, `low` para chat y pedidos simples de mucho volumen, y adaptive con
+  `medium` si aparece texto tipo razonamiento en la respuesta.
+- **B, `razonamiento-bajo-ejemplos`** (adaptive, effort low, `max_tokens` 4000): el texto de la
+  iteración 2 (no estaba en git; se reconstruyó del registro de la sesión: iteración 1 más dos
+  cambios) con 4 ejemplos de trámites inventados que no existen en el catálogo (real ni temporal),
+  en los 79 casos, en el conjunto aparte ni en eval-seguridad. Iba al final de la instrucción, como
+  la de Luna. El texto queda abajo para no volver a perderlo.
+
+  | Casos 3/3 (normal / stream), corrida 1 | 79 casos | Invenciones (normal / stream) | Aparte (15) |
+  |---|---|---|---|
+  | Antes: `razonamiento-bajo` sin instrucciones (26-11) | 68 / 70 | — | 11 / 12 |
+  | Antes: iteración 2 sobre `razonamiento-bajo` (26-11) | 70 / 76 | 2 / 2 | 14 / 14 |
+  | A: `razonamiento-medio` | 71 / 73 | 2 / 3 | 14 / 14 |
+  | B: iteración 2 + ejemplos | 71 / 71 | 3 / 2 | 14 / 14 |
+
+  En A y B: JSON conforme 100 % (0 sin salida válida), 0 errores de API, 0 textos con marcas de
+  razonamiento visible (búsqueda en el texto de cada corrida). Todas las invenciones son "dentro del
+  país" en "¿el pasaporte actúa como documento de identidad?". Lo que no llega a 3/3 se repite entre
+  configuraciones: licencia por maternidad (aclaración), pesca deportiva y "pesca deprotiva",
+  licencia de conducir, y en B además el seguimiento "¿y cuánto cuesta?" del pasaporte (0/3 en
+  stream). Una primera corrida de B se cortó en los 79 casos por un corte de luz (la base dejó de
+  responder); se repitió entera y la tabla es la repetición.
+- **Latencia de A** (medir-etapas, 30 consultas por stream en serie, al final, 02-12-2026): primer
+  texto 3,05 s p50 y 7,51 s p95; total 3,24 s p50 y 7,79 s p95 (la etapa del modelo, 2,45 s p50 y
+  6,93 s p95). No cumple ni como principal (2,2 / 3,8 s) ni como respaldo (2,86 / 4,94 s). Con
+  `razonamiento-bajo` había dado 2,12 s y 4,75 s.
+- **Por qué no alcanzó:** ni más pensamiento (A) ni ejemplos (B) bajan la invención fija del
+  pasaporte ni las fallas que cambian de corrida a corrida; las dos quedaron 4 o 5 casos por debajo
+  de 75 en normal y de 76 en stream ya en la primera corrida, y A además duplica la latencia. No se
+  corrieron la segunda corrida, eval-seguridad ni la confirmación con Luna, que dependían de cumplir.
+- **Qué quedó:** el perfil en su archivo, con las mismas dos configuraciones de antes. Las
+  configuraciones de A y B y la instrucción adicional se sacaron; no se registró ni se habilitó nada.
+- **Gasto en Anthropic:** 1,85 USD (A 0,69, B cortada 0,42, B repetida 0,70, latencia de A 0,04,
+  prueba 0,001). La
+  corrida cortada de B dejó 255 consultas sin borrar en la base real (`modelo` `claude-haiku-5-5`,
+  01-12-2026 19:38 a 19:45 UTC): eval-chat las borra recién al terminar.
+- **Tests:** `npm test` falla en 10 tests de `registro.test.js` con `PADRON_MODO=desactivado` en el
+  `.env` (el test no fija el modo; el padrón está simulado). Con `PADRON_MODO=obligatorio` en el
+  comando pasan los 1329.
+
+Texto de B (instrucción adicional, al final de la instrucción del sistema):
+
+```text
+Criterios para decidir entre responder y pedir aclaración (aplicalos antes de elegir el tipo):
+- Primero descartá los candidatos que no son el trámite que la persona pide. Compartir una palabra del nombre, el organismo o el tema no alcanza para que un candidato corresponda.
+- Si después de descartar queda un solo candidato, respondé con ese (tipo "respuesta"), aunque su descripción tenga modalidades, categorías u opciones: no las preguntes.
+- Si el nombre de un candidato coincide con lo que la persona pide y los demás sirven para una situación que la persona no mencionó (una actividad, un grupo de personas o una condición particular), respondé con el que coincide.
+- Pedí aclaración solo si quedan dos o más trámites que de verdad corresponden, sirven para situaciones distintas y el mensaje no alcanza para elegir.
+- Si ningún candidato es lo que la persona pide, el tipo es "respuesta" con "tramiteId" null: decí que no está cargado, sin ofrecer los parecidos ni terminar con una pregunta.
+
+Ejemplos con trámites inventados (no existen: nunca los nombres ni los des por cargados):
+- "quiero sacar el carnet de guardavidas" y el único que corresponde es "Credencial de guardavidas", con modalidad de temporada y anual: tipo "respuesta" con ese trámite; las dos modalidades se explican en el texto, no se preguntan.
+- "¿cómo habilito mi estudio de tatuajes?" con "Habilitación de estudio de tatuajes" y "Habilitación de tatuajes en eventos itinerantes": la persona no habló de eventos, así que tipo "respuesta" con el primero.
+- "necesito el permiso para hacer un pozo de agua" con "Perforación de pozo para consumo domiciliario" y "Perforación de pozo para riego agrícola": los dos corresponden, sirven para situaciones distintas y el mensaje no dice cuál, así que tipo "aclaracion".
+- "¿cómo registro un globo aerostático?" con "Inscripción de kayaks y canoas": no es lo pedido, así que tipo "respuesta" con "tramiteId" null, decí que no está cargado y no ofrezcas el de kayaks.
+
+Texto para la persona:
+- Nombrá solo los trámites que pusiste en "tramitesUsados". Decidí "tramitesUsados" pensando en todo el texto que vas a escribir; si otro candidato no está ahí, no lo menciones, ni como alternativa ni como modalidad.
+- No uses palabras internas como "contexto", "candidatos" o "sistema": hablá de "la información cargada".
+- Cuando un dato no está cargado, decilo así ("no está cargado") y no agregues supuestos ni precisiones que no estén en la información del trámite.
+```
 
 ### Modelos candidatos (17-11-2026)
 
