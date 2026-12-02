@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Motion, Radius, Shadows, Spacing, useColors } from "@/compartido/constantes/theme";
 import { useKeyboardHeight } from "@/compartido/hooks/useKeyboardHeight";
+import { AvisoDentroDeLaHoja } from "./Toast";
 
 // Distancia o velocidad hacia abajo a partir de la cual soltar la hoja la cierra.
 const DISTANCIA_PARA_CERRAR = 100;
@@ -179,6 +180,8 @@ export function BottomSheet({
         </View>
         <ArrastreDeLaHoja.Provider value={arrastre}>{children}</ArrastreDeLaHoja.Provider>
       </Animated.View>
+
+      <AvisoDentroDeLaHoja />
     </RNModal>
   );
 }

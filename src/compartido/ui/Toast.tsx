@@ -16,6 +16,8 @@ import { Motion, Spacing, useColors } from "@/compartido/constantes/theme";
 type Push = (message: string) => void;
 
 const ToastContext = createContext<Push>(() => {});
+// El aviso actual, para que una hoja abierta lo pueda dibujar dentro de su propia capa.
+const EstadoDelAviso = createContext<{ message: string; visible: boolean }>({ message: "", visible: false });
 
 export function useToast(): Push {
   return useContext(ToastContext);
@@ -44,13 +46,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={push}>
-      {children}
-      <ToastPill message={message} visible={visible} />
+      <EstadoDelAviso.Provider value={{ message, visible }}>
+        {children}
+        <ToastPill message={message} visible={visible} />
+      </EstadoDelAviso.Provider>
     </ToastContext.Provider>
   );
 }
 
-function ToastPill({ message, visible }: { message: string; visible: boolean }) {
+// Las hojas (BottomSheet) se abren en un Modal nativo que queda encima de todo, y tapaban el aviso.
+// Cada hoja abierta lo dibuja también dentro de su capa, arriba, para no tapar sus botones.
+export function AvisoDentroDeLaHoja() {
+  const { message, visible } = useContext(EstadoDelAviso);
+  return <ToastPill message={message} visible={visible} arriba />;
+}
+
+function ToastPill({ message, visible, arriba = false }: { message: string; visible: boolean; arriba?: boolean }) {
   const C = useColors();
   const insets = useSafeAreaInsets();
   const [enter] = useState(() => new Animated.Value(0));
@@ -69,7 +80,7 @@ function ToastPill({ message, visible }: { message: string; visible: boolean }) 
   return (
     <View
       pointerEvents="none"
-      style={[styles.wrap, { bottom: insets.bottom + 76 }]}
+      style={[styles.wrap, arriba ? { top: insets.top + Spacing[3] } : { bottom: insets.bottom + 76 }]}
       accessibilityLiveRegion="polite"
     >
       <Animated.View
@@ -79,7 +90,7 @@ function ToastPill({ message, visible }: { message: string; visible: boolean }) 
             backgroundColor: C.ink,
             opacity: enter,
             transform: [
-              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [arriba ? -10 : 10, 0] }) },
             ],
           },
         ]}
