@@ -2,14 +2,14 @@ import { Drawer, type DrawerContentComponentProps } from "expo-router/drawer";
 import { useState } from "react";
 import { useWindowDimensions } from "react-native";
 
-import { cerrarMenu, MenuLateral, type SeccionDeMenu } from "@/funcionalidades/menu/MenuLateral";
-import { ListaDeChats } from "@/funcionalidades/menu/ListaDeChats";
-import { opcionesDelMenu } from "@/funcionalidades/menu/opcionesDelMenu";
-import { PieCiudadano } from "@/funcionalidades/menu/PieCiudadano";
-import { VentanaAccesibilidad } from "@/funcionalidades/menu/VentanaAccesibilidad";
-import { useColors } from "@/compartido/constantes/theme";
-import { useAuth } from "@/compartido/sesion/AuthContext";
-import { ChatProvider, useConversacion } from "@/funcionalidades/chat/ChatContext";
+import { cerrarMenu, MenuLateral, type SeccionDeMenu } from "@/componentes/menu/MenuLateral";
+import { ListaDeChats } from "@/componentes/menu/ListaDeChats";
+import { opcionesDelMenu } from "@/navegacion/opcionesDelMenu";
+import { PieCiudadano } from "@/componentes/menu/PieCiudadano";
+import { VentanaAccesibilidad } from "@/componentes/menu/VentanaAccesibilidad";
+import { useColors } from "@/tema/theme";
+import { useAuth } from "@/estado/AuthContext";
+import { ChatProvider, useConversacion } from "@/estado/ChatContext";
 
 function MenuCiudadano({
   drawer,

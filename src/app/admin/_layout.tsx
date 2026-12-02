@@ -3,23 +3,23 @@ import { Drawer } from "expo-router/drawer";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from "react-native";
 
-import { DialogoCerrarSesion } from "@/funcionalidades/menu/DialogoCerrarSesion";
-import { EncabezadoFlotante } from "@/funcionalidades/menu/Encabezado";
+import { DialogoCerrarSesion } from "@/componentes/menu/DialogoCerrarSesion";
+import { EncabezadoFlotante } from "@/componentes/menu/Encabezado";
 import {
   cerrarMenu,
   MenuLateral,
   type ItemDeMenu,
   type SeccionDeMenu,
-} from "@/funcionalidades/menu/MenuLateral";
-import { opcionesDelMenu } from "@/funcionalidades/menu/opcionesDelMenu";
-import { PieAdmin } from "@/funcionalidades/menu/PieAdmin";
-import { VentanaAccesibilidad } from "@/funcionalidades/menu/VentanaAccesibilidad";
-import { Btn } from "@/compartido/ui/Btn";
-import { PantallaAviso } from "@/compartido/ui/PantallaAviso";
-import { useColors } from "@/compartido/constantes/theme";
-import { useAuth } from "@/compartido/sesion/AuthContext";
-import { usePermisos } from "@/compartido/sesion/usePermisos";
-import type { Permission } from "@/compartido/sesion/permisos";
+} from "@/componentes/menu/MenuLateral";
+import { opcionesDelMenu } from "@/navegacion/opcionesDelMenu";
+import { PieAdmin } from "@/componentes/menu/PieAdmin";
+import { VentanaAccesibilidad } from "@/componentes/menu/VentanaAccesibilidad";
+import { Btn } from "@/componentes/ui/Btn";
+import { PantallaAviso } from "@/componentes/ui/PantallaAviso";
+import { useColors } from "@/tema/theme";
+import { useAuth } from "@/estado/AuthContext";
+import { usePermisos } from "@/hooks/usePermisos";
+import type { Permission } from "@/constantes/permisos";
 
 const PANTALLAS: {
   pantalla: string;

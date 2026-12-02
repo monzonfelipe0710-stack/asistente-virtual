@@ -7,7 +7,9 @@ import type { PropsWithChildren } from 'react';
 const estiloDeLosCampos = `
 input, textarea { outline: none; }
 #campo-del-chat { scrollbar-width: none; }
-#campo-del-chat::-webkit-scrollbar { display: none; }
+@supports not (scrollbar-color: auto) {
+  #campo-del-chat::-webkit-scrollbar { display: none; }
+}
 `;
 
 export default function Root({ children }: PropsWithChildren) {

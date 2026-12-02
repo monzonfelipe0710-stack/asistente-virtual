@@ -6,21 +6,21 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AreasSegurasDelMarco } from "@/compartido/ui/AreasSegurasDelMarco";
-import { ToastProvider } from "@/compartido/ui/Toast";
-import { ArchivosDeFuentes, useColors, useColorScheme } from "@/compartido/constantes/theme";
-import { AuthProvider } from "@/compartido/sesion/AuthContext";
-import { cargarAjustes } from "@/compartido/lib/accesibilidad";
+import { AreasSegurasDelMarco } from "@/componentes/ui/AreasSegurasDelMarco";
+import { ToastProvider } from "@/componentes/ui/Toast";
+import { ArchivosDeFuentes, useColors, useColorScheme } from "@/tema/theme";
+import { AuthProvider } from "@/estado/AuthContext";
+import { cargarAjustes } from "@/estado/accesibilidad";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function usePrepararApp() {
   const C = useColors();
   const [fuentesListas, errorDeFuentes] = useFonts(ArchivosDeFuentes);
-  const listo = fuentesListas || !!errorDeFuentes;
+  const listo = fuentesListas || errorDeFuentes !== null;
 
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(C.canvas);
+    SystemUI.setBackgroundColorAsync(C.canvas).catch(() => {});
   }, [C.canvas]);
 
   useEffect(() => {
