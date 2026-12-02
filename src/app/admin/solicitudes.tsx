@@ -36,7 +36,7 @@ function avisoDeRevision(nombre: string, aceptado: boolean) {
   const recortado =
     nombre.length > LARGO_MAXIMO_DEL_NOMBRE ? `${nombre.slice(0, LARGO_MAXIMO_DEL_NOMBRE).trimEnd()}…` : nombre;
   if (aceptado) return `Aceptaste “${recortado}”. Ya aparece en el chat.`;
-  return `Rechazaste “${recortado}”. Ya no aparece en el chat.`;
+  return `Quitaste “${recortado}” del chat.`;
 }
 
 function textoVacio(busqueda: string, filtro: Filtro) {

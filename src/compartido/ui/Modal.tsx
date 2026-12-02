@@ -19,16 +19,19 @@ export function Modal({
   onClose,
   children,
   footer,
+  lineasDelTitulo,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  // Para títulos que pueden ser muy largos: los corta con "…" después de estas líneas.
+  lineasDelTitulo?: number;
 }) {
   return (
     <BottomSheet open={open} onClose={onClose}>
-      <Contenido title={title} onClose={onClose} footer={footer}>
+      <Contenido title={title} onClose={onClose} footer={footer} lineasDelTitulo={lineasDelTitulo}>
         {children}
       </Contenido>
     </BottomSheet>
@@ -40,11 +43,13 @@ function Contenido({
   onClose,
   children,
   footer,
+  lineasDelTitulo,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  lineasDelTitulo?: number;
 }) {
   const C = useColors();
   const actions = Children.toArray(footer);
@@ -57,7 +62,11 @@ function Contenido({
       style={styles.flexShrink}
     >
       <View style={styles.titulo} {...arrastre}>
-        <Text style={[Type.sheetTitle, styles.tituloTexto, { color: C.ink }]} accessibilityRole="header">
+        <Text
+          style={[Type.sheetTitle, styles.tituloTexto, { color: C.ink }]}
+          accessibilityRole="header"
+          numberOfLines={lineasDelTitulo}
+        >
           {title}
         </Text>
         <Pressable

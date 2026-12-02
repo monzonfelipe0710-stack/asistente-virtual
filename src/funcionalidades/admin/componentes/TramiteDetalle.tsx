@@ -36,6 +36,8 @@ const TIPOS_PERMITIDOS = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 const EXTENSIONES_PERMITIDAS = ["pdf", "docx"];
+// Más o menos lo que entra en 2 líneas del título: si es más largo, se repite completo en el contenido.
+const LARGO_DEL_TITULO = 45;
 
 export function formatearCosto(costo: string | null, vacio = "—") {
   if (costo == null || costo === "") return vacio;
@@ -311,22 +313,17 @@ export function TramiteDetalle({
     if (puedeGestionar && tramite) {
       return <Btn label="Editar" onPress={() => onEditar?.(tramite)} disabled={trabajando} />;
     }
+    // Solo la acción que corresponde al estado: aceptar uno nuevo, o quitar del chat uno aceptado.
     if (tramite && onAceptar && onRechazar) {
-      return [
-        <Btn
-          key="rechazar"
-          label="Rechazar"
-          variant="danger"
-          onPress={() => onRechazar(tramite)}
-          disabled={trabajando || !tramite.publicado}
-        />,
-        <Btn
-          key="aceptar"
-          label="Aceptar"
-          onPress={() => onAceptar(tramite)}
-          disabled={trabajando || tramite.publicado}
-        />,
-      ];
+      if (tramite.publicado) {
+        return (
+          <View style={styles.pie}>
+            <Text style={[Type.meta, { color: C.ink2, textAlign: "center" }]}>Este trámite ya aparece en el chat.</Text>
+            <Btn label="Quitar del chat" variant="danger" onPress={() => onRechazar(tramite)} disabled={trabajando} />
+          </View>
+        );
+      }
+      return <Btn label="Aceptar" onPress={() => onAceptar(tramite)} disabled={trabajando} />;
     }
     return <Btn label="Cerrar" variant="secondary" onPress={onClose} />;
   }
@@ -336,6 +333,7 @@ export function TramiteDetalle({
       <Modal
         open={borrandoDocumento === null && editando === null && editandoMesa === null}
         title={tramite?.nombre ?? "Trámite"}
+        lineasDelTitulo={2}
         onClose={onClose}
         footer={armarPie()}
       >
@@ -344,6 +342,9 @@ export function TramiteDetalle({
 
         {!!tramite && (
           <>
+            {tramite.nombre.length > LARGO_DEL_TITULO && (
+              <Text style={[Type.bodyStrong, { color: C.ink }]}>{tramite.nombre}</Text>
+            )}
             <View style={styles.etiquetas}>
               <Badge label={tramite.publicado ? "Aceptado" : "Sin aceptar"} tone={tramite.publicado ? "ok" : "muted"} />
               <Badge label={tramite.sector.nombre} tone="brand" />
@@ -542,6 +543,9 @@ export function TramiteDetalle({
 }
 
 const styles = StyleSheet.create({
+  pie: {
+    gap: Spacing[2],
+  },
   etiquetas: {
     flexDirection: "row",
     flexWrap: "wrap",
