@@ -55,13 +55,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // Las hojas (BottomSheet) se abren en un Modal nativo que queda encima de todo, y tapaban el aviso.
-// Cada hoja abierta lo dibuja también dentro de su capa, arriba, para no tapar sus botones.
+// Cada hoja abierta lo dibuja también dentro de su capa, en el mismo lugar.
 export function AvisoDentroDeLaHoja() {
   const { message, visible } = useContext(EstadoDelAviso);
-  return <ToastPill message={message} visible={visible} arriba />;
+  return <ToastPill message={message} visible={visible} />;
 }
 
-function ToastPill({ message, visible, arriba = false }: { message: string; visible: boolean; arriba?: boolean }) {
+// Siempre abajo, a la misma altura con o sin hoja abierta (justo arriba de los botones de una hoja).
+function ToastPill({ message, visible }: { message: string; visible: boolean }) {
   const C = useColors();
   const insets = useSafeAreaInsets();
   const [enter] = useState(() => new Animated.Value(0));
@@ -80,7 +81,7 @@ function ToastPill({ message, visible, arriba = false }: { message: string; visi
   return (
     <View
       pointerEvents="none"
-      style={[styles.wrap, arriba ? { top: insets.top + Spacing[3] } : { bottom: insets.bottom + 76 }]}
+      style={[styles.wrap, { bottom: insets.bottom + 92 }]}
       accessibilityLiveRegion="polite"
     >
       <Animated.View
@@ -90,7 +91,7 @@ function ToastPill({ message, visible, arriba = false }: { message: string; visi
             backgroundColor: C.ink,
             opacity: enter,
             transform: [
-              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [arriba ? -10 : 10, 0] }) },
+              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
             ],
           },
         ]}
