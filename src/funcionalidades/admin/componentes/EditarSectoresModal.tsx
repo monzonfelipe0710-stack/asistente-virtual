@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import {
   asignarSectoresAUsuario,
@@ -11,8 +11,26 @@ import type { AuthUser } from "@/compartido/sesion/auth";
 import { Btn } from "@/compartido/ui/Btn";
 import { Modal } from "@/compartido/ui/Modal";
 import { Text } from "@/compartido/ui/Text";
-import { Type, useColors } from "@/compartido/constantes/theme";
+import { Radius, Spacing, Type, useColors } from "@/compartido/constantes/theme";
 import { SelectorDeSectores } from "./SelectorDeSectores";
+
+// "Tránsito", "Tránsito y Policía", "Tránsito, Policía y Registro Civil".
+export function enumerar(nombres: string[]) {
+  if (nombres.length <= 1) return nombres.join("");
+  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
+
+// Explica, antes de guardar, qué cambia para el Empleado con los sectores elegidos.
+function avisoDelCambio(nombre: string, actuales: SectorApi[], elegidos: number[]) {
+  const quitados = actuales.filter((s) => !elegidos.includes(s.id)).map((s) => s.nombre);
+  if (elegidos.length === 0) {
+    return `Si guardás así, ${nombre} se queda sin sectores y no va a poder crear ni editar trámites hasta que le asignes uno.`;
+  }
+  if (quitados.length > 0) {
+    return `${nombre} va a dejar de poder editar los trámites de ${enumerar(quitados)}. Los trámites no se borran: siguen en el sistema y en el chat.`;
+  }
+  return null;
+}
 
 // Administración cambia los sectores de un Empleado. El server reemplaza la lista completa.
 export function EditarSectoresModal({
@@ -46,6 +64,8 @@ export function EditarSectoresModal({
     };
   }, []);
 
+  const aviso = sectores ? avisoDelCambio(empleado.name, actuales, elegidos) : null;
+
   async function guardar() {
     setError("");
     setGuardando(true);
@@ -70,10 +90,15 @@ export function EditarSectoresModal({
       ]}
     >
       <Text style={[Type.meta, { color: C.ink2 }]}>
-        {`${empleado.name} solo puede crear y editar trámites de los sectores que elijas. Si le quitás un sector, deja de poder editar los trámites de ese sector.`}
+        {`${empleado.name} solo puede crear y editar trámites de los sectores que elijas.`}
       </Text>
       {!sectores && !error && <ActivityIndicator color={C.accent} />}
       {!!sectores && <SelectorDeSectores sectores={sectores} elegidos={elegidos} onCambiar={setElegidos} />}
+      {!!aviso && (
+        <View style={[styles.aviso, { backgroundColor: C.warnBg }]} accessibilityLiveRegion="polite">
+          <Text style={[Type.meta, { color: C.warn }]}>{aviso}</Text>
+        </View>
+      )}
       {!!error && (
         <Text style={[Type.meta, { color: C.danger }]} accessibilityRole="alert">
           {error}
@@ -82,3 +107,10 @@ export function EditarSectoresModal({
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  aviso: {
+    padding: Spacing[3],
+    borderRadius: Radius.lg,
+  },
+});
