@@ -77,7 +77,6 @@ export default function LoginRegisterScreen() {
 
   const isLogin = mode === "login";
   const copy = COPY[mode];
-  const pideNombre = genero === "X";
 
   function switchMode(next: Mode) {
     setMode(next);
@@ -190,29 +189,29 @@ export default function LoginRegisterScreen() {
                     <Select value={genero} options={OPCIONES_DE_GENERO} onChange={setGenero} />
                   </Field>
 
-                  {pideNombre && (
-                    <>
-                      <Field label="Nombre">
-                        <Input
-                          value={nombre}
-                          onChangeText={setNombre}
-                          placeholder="Ana"
-                          autoCapitalize="words"
-                          autoComplete="given-name"
-                        />
-                      </Field>
+                  {/* Siempre: cuando el server no consulta el padrón (PADRON_MODO=desactivado), los
+                      necesita para cualquier género, y la app no sabe en qué modo está. */}
+                  <Field label="Nombre">
+                    <Input
+                      value={nombre}
+                      onChangeText={setNombre}
+                      placeholder="Ana"
+                      autoCapitalize="words"
+                      autoComplete="given-name"
+                      maxLength={60}
+                    />
+                  </Field>
 
-                      <Field label="Apellido">
-                        <Input
-                          value={apellido}
-                          onChangeText={setApellido}
-                          placeholder="Pérez"
-                          autoCapitalize="words"
-                          autoComplete="family-name"
-                        />
-                      </Field>
-                    </>
-                  )}
+                  <Field label="Apellido">
+                    <Input
+                      value={apellido}
+                      onChangeText={setApellido}
+                      placeholder="Pérez"
+                      autoCapitalize="words"
+                      autoComplete="family-name"
+                      maxLength={60}
+                    />
+                  </Field>
                 </>
               )}
 
@@ -255,8 +254,7 @@ export default function LoginRegisterScreen() {
               />
             ) : (
               <Text style={[Type.meta, { color: C.ink2, marginTop: Spacing[4] }]}>
-                Verificamos tu DNI con el padrón de la Provincia. Si elegís X, también te pedimos tu
-                nombre y apellido.
+                Usamos tu DNI para verificar tu identidad con el padrón de la Provincia.
               </Text>
             )}
 

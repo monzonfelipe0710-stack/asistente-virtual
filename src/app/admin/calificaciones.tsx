@@ -12,10 +12,15 @@ import { Select } from "@/compartido/ui/Select";
 import { Text } from "@/compartido/ui/Text";
 import { Radius, Spacing, Type, Weight, useColors } from "@/compartido/constantes/theme";
 import { useTramites } from "@/funcionalidades/admin/hooks/useTramites";
+import { useAuth } from "@/compartido/sesion/AuthContext";
 import {
+  esQuejasPorTramite,
   mensajeDeError,
   pedirCalificaciones,
+  pedirSatisfaccion,
   type FiltrosDeCalificaciones,
+  type FiltrosDeMetricas,
+  type QuejasPorTramiteApi,
   type ReporteDeCalificacionesApi,
 } from "@/compartido/lib/backend";
 import { formatDate } from "@/compartido/utils/date";
@@ -129,6 +134,48 @@ function Desglose({
   );
 }
 
+// Solo para el Empleado: los "no me sirvió" de cada trámite de sus sectores, de más a menos, con
+// el desglose por motivo. El server no le manda porcentajes, útiles ni textos de las consultas.
+function QuejasPorTramite({ quejas, ancho }: { quejas: QuejasPorTramiteApi["porTramite"]; ancho: boolean }) {
+  const C = useColors();
+  const maximo = quejas.length > 0 ? Math.max(1, quejas[0].noUtiles) : 1;
+
+  return (
+    <View
+      style={[
+        styles.tarjeta,
+        styles.desglose,
+        { backgroundColor: C.surface, borderColor: C.border },
+        ancho ? styles.mitad : null,
+      ]}
+    >
+      <Text style={[Type.cardTitle, { color: C.ink }]}>Quejas por trámite</Text>
+      {quejas.length === 0 ? (
+        <Text style={[Type.meta, { color: C.ink3 }]}>Tus trámites no tienen quejas en este período.</Text>
+      ) : (
+        quejas.map((q) => {
+          const motivos = q.porMotivo.filter((m) => Number(m.cantidad) > 0).map((m) => `${m.motivo}: ${m.cantidad}`);
+          if (q.sinMotivo > 0) motivos.push(`Sin motivo: ${q.sinMotivo}`);
+          return (
+            <View key={q.tramiteId} style={styles.desgloseFila}>
+              <View style={styles.desgloseTexto}>
+                <Text style={[Type.meta, { color: C.ink, flexShrink: 1 }]} numberOfLines={2}>
+                  {q.nombre ?? `Trámite #${q.tramiteId}`}
+                </Text>
+                <Text style={[Type.metaStrong, { color: C.ink, fontWeight: Weight.bold }]}>{q.noUtiles}</Text>
+              </View>
+              <View style={[styles.pista, { backgroundColor: C.surface2 }]}>
+                <View style={[styles.relleno, { width: `${(q.noUtiles / maximo) * 100}%`, backgroundColor: C.bad }]} />
+              </View>
+              {motivos.length > 0 && <Text style={[Type.meta, { color: C.ink3 }]}>{motivos.join(" · ")}</Text>}
+            </View>
+          );
+        })
+      )}
+    </View>
+  );
+}
+
 function Paginado({
   pagina,
   paginas,
@@ -195,7 +242,9 @@ export default function Calificaciones() {
   const ancho = width >= 1024;
   const mediano = width >= 640;
 
-  const { tramites, cargando: tramitesCargando, error: tramitesError } = useTramites();
+  const { userRole } = useAuth();
+  const esSuper = userRole === "Administración";
+  const { tramites, sectores, cargando: tramitesCargando, error: tramitesError } = useTramites();
 
   const opiniones = useRef<ViewInstance>(null);
   const irALaLista = useRef(false);
@@ -214,6 +263,7 @@ export default function Calificaciones() {
     version: 0,
   });
   const [reporte, setReporte] = useState<ReporteDeCalificacionesApi | null>(null);
+  const [quejas, setQuejas] = useState<QuejasPorTramiteApi["porTramite"]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [abiertas, setAbiertas] = useState<number[]>([]);
@@ -226,9 +276,17 @@ export default function Calificaciones() {
     if (pedido.tramiteId !== null) filtros.tramiteId = pedido.tramiteId;
     if (pedido.calificacion !== null) filtros.calificacion = pedido.calificacion;
 
-    pedirCalificaciones(filtros)
-      .then((datos) => {
+    // Las quejas por trámite son solo del Empleado; usan los mismos filtros de fecha y trámite.
+    const filtrosDeQuejas: FiltrosDeMetricas = {};
+    if (pedido.desde) filtrosDeQuejas.desde = pedido.desde;
+    if (pedido.hasta) filtrosDeQuejas.hasta = pedido.hasta;
+    if (pedido.tramiteId !== null) filtrosDeQuejas.tramiteId = pedido.tramiteId;
+    const pedidoDeQuejas = esSuper ? Promise.resolve(null) : pedirSatisfaccion(filtrosDeQuejas);
+
+    Promise.all([pedirCalificaciones(filtros), pedidoDeQuejas])
+      .then(([datos, datosDeQuejas]) => {
         if (!activo) return;
+        setQuejas(esQuejasPorTramite(datosDeQuejas) ? datosDeQuejas.porTramite : []);
         if (
           !datos?.resumen ||
           !Array.isArray(datos.items) ||
@@ -254,7 +312,7 @@ export default function Calificaciones() {
     return () => {
       activo = false;
     };
-  }, [pedido]);
+  }, [pedido, esSuper]);
 
   function pedirDeNuevo(cambios: Partial<Pedido>) {
     setCargando(true);
@@ -329,7 +387,9 @@ export default function Calificaciones() {
     return String(valor);
   }
 
-  const opcionesDeTramite = [TODOS_LOS_TRAMITES, ...tramites.map((t) => t.nombre)];
+  // El Empleado solo puede filtrar por los trámites de sus sectores: los demás no tienen calificaciones para él.
+  const tramitesDelFiltro = esSuper ? tramites : tramites.filter((t) => sectores.some((s) => s.id === t.sectorId));
+  const opcionesDeTramite = [TODOS_LOS_TRAMITES, ...tramitesDelFiltro.map((t) => t.nombre)];
   const anchoDeFiltro = ancho ? "22%" : mediano ? "45%" : "100%";
   const anchoDeMetrica = ancho ? "22%" : mediano ? "45%" : "100%";
 
@@ -342,7 +402,11 @@ export default function Calificaciones() {
       <LlevarALaListaAlCargar cargando={cargando} pendienteRef={irALaLista} listaRef={opiniones} />
       <PageHeader
         title="Calificaciones"
-        description="Seguimiento de las valoraciones de la ciudadanía para conocer la utilidad de las respuestas y detectar oportunidades de mejora."
+        description={
+          esSuper
+            ? "Seguimiento de las valoraciones de la ciudadanía para conocer la utilidad de las respuestas y detectar oportunidades de mejora."
+            : "Los “no me sirvió” de tus trámites y sus motivos, para saber qué información corregir."
+        }
       />
 
       <View style={[styles.tarjeta, styles.filtros, { backgroundColor: C.surface, borderColor: C.border }]}>
@@ -423,17 +487,28 @@ export default function Calificaciones() {
         </View>
       )}
 
-      <View style={styles.metricas}>
-        <Metrica etiqueta="Valoraciones" valor={cifra(resumen?.total)} detalle="Total con los filtros aplicados" ancho={anchoDeMetrica} />
-        <Metrica etiqueta="Respuestas útiles" valor={cifra(resumen?.utiles)} detalle="Calificaciones positivas" ancho={anchoDeMetrica} />
-        <Metrica etiqueta="Respuestas no útiles" valor={cifra(resumen?.noUtiles)} detalle="Calificaciones negativas" ancho={anchoDeMetrica} />
-        <Metrica
-          etiqueta="Satisfacción"
-          valor={cargando || !resumen ? "—" : satisfaccion}
-          detalle="Porcentaje de respuestas útiles"
-          ancho={anchoDeMetrica}
-        />
-      </View>
+      {esSuper ? (
+        <View style={styles.metricas}>
+          <Metrica etiqueta="Valoraciones" valor={cifra(resumen?.total)} detalle="Total con los filtros aplicados" ancho={anchoDeMetrica} />
+          <Metrica etiqueta="Respuestas útiles" valor={cifra(resumen?.utiles)} detalle="Calificaciones positivas" ancho={anchoDeMetrica} />
+          <Metrica etiqueta="Respuestas no útiles" valor={cifra(resumen?.noUtiles)} detalle="Calificaciones negativas" ancho={anchoDeMetrica} />
+          <Metrica
+            etiqueta="Satisfacción"
+            valor={cargando || !resumen ? "—" : satisfaccion}
+            detalle="Porcentaje de respuestas útiles"
+            ancho={anchoDeMetrica}
+          />
+        </View>
+      ) : (
+        <View style={styles.metricas}>
+          <Metrica
+            etiqueta="No me sirvió"
+            valor={cifra(resumen?.noUtiles)}
+            detalle="Quejas de tus trámites con los filtros aplicados"
+            ancho="100%"
+          />
+        </View>
+      )}
 
       {!cargando && !error && !!resumen && !!reporte && (
         <>
@@ -444,12 +519,16 @@ export default function Calificaciones() {
               vacio="Todavía no hay motivos para mostrar."
               ancho={ancho}
             />
-            <Desglose
-              titulo="Consultas por tópico"
-              filas={topicos}
-              vacio="Todavía no hay tópicos registrados."
-              ancho={ancho}
-            />
+            {esSuper ? (
+              <Desglose
+                titulo="Consultas por tópico"
+                filas={topicos}
+                vacio="Todavía no hay tópicos registrados."
+                ancho={ancho}
+              />
+            ) : (
+              <QuejasPorTramite quejas={quejas} ancho={ancho} />
+            )}
           </View>
 
           <View
@@ -480,7 +559,12 @@ export default function Calificaciones() {
                         tone={item.calificacion === 1 ? "ok" : "bad"}
                       />
                     </View>
-                    <Text style={[Type.bodyStrong, { color: C.ink }]}>{item.textoConsulta || "Consulta sin texto"}</Text>
+                    {/* Al Empleado no le llega el texto de la consulta: se muestra el trámite. */}
+                    <Text style={[Type.bodyStrong, { color: C.ink }]}>
+                      {esSuper
+                        ? item.textoConsulta || "Consulta sin texto"
+                        : item.tramite?.nombre ?? "Trámite sin nombre"}
+                    </Text>
                     {!!item.respuesta && (
                       <>
                         <Pressable
@@ -497,13 +581,13 @@ export default function Calificaciones() {
                         {abierta && <Text style={[Type.meta, { color: C.ink2 }]}>{item.respuesta}</Text>}
                       </>
                     )}
-                    {(!!item.motivoCalificacion || !!item.topico || item.tramiteId != null) && (
+                    {(!!item.motivoCalificacion || !!item.topico || (esSuper && item.tramiteId != null)) && (
                       <View style={styles.opinionDatos}>
                         {!!item.motivoCalificacion && (
                           <Text style={[Type.meta, { color: C.ink3 }]}>{`Motivo: ${item.motivoCalificacion}`}</Text>
                         )}
                         {!!item.topico && <Text style={[Type.meta, { color: C.ink3 }]}>{`Tópico: ${item.topico}`}</Text>}
-                        {item.tramiteId != null && (
+                        {esSuper && item.tramiteId != null && (
                           <Text style={[Type.meta, { color: C.ink3 }]}>{`Trámite #${item.tramiteId}`}</Text>
                         )}
                       </View>

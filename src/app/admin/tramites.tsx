@@ -283,6 +283,7 @@ export default function Tramites() {
           tramiteId={verId}
           version={versionDetalle}
           puedeGestionar={puedeGestionarVisto}
+          sectoresPropios={esSuperusuario ? [] : sectores.map((s) => s.id)}
           trabajando={trabajando}
           onClose={() => setVerId(null)}
           onEditar={(t) => {

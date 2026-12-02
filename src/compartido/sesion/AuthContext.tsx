@@ -62,6 +62,16 @@ export function useAuth(): AuthValue {
 }
 
 const EXPRESION_DNI = /^\d{7,8}$/;
+// Igual que el server: empieza con letra; solo letras, espacios, apóstrofos, puntos y guiones.
+const EXPRESION_NOMBRE = /^\p{L}[\p{L}\p{M}'’ .-]*$/u;
+
+function validarParteDelNombre(valor: string, campo: "nombre" | "apellido") {
+  if (!valor) throw new Error(`Ingresá tu ${campo}.`);
+  if (valor.length > 60) throw new Error(`El ${campo} no puede superar los 60 caracteres.`);
+  if (!EXPRESION_NOMBRE.test(valor)) {
+    throw new Error(`El ${campo} solo puede tener letras, espacios, apóstrofos, puntos y guiones, y empezar con una letra.`);
+  }
+}
 
 async function register(input: RegisterInput): Promise<string> {
   const dni = (input.dni || "").trim();
@@ -69,21 +79,21 @@ async function register(input: RegisterInput): Promise<string> {
   if (!EXPRESION_DNI.test(dni)) throw new Error("El DNI debe tener 7 u 8 dígitos.");
   if (!input.genero) throw new Error("Elegí el género que figura en tu DNI.");
 
+  // Nombre y apellido van siempre: sin padrón el server los exige para cualquier género, y con
+  // padrón los ignora salvo con X.
+  const nombre = (input.nombre || "").trim();
+  const apellido = (input.apellido || "").trim();
+  validarParteDelNombre(nombre, "nombre");
+  validarParteDelNombre(apellido, "apellido");
+
   const datos: RegistroCiudadanoDatos = {
     dni,
     genero: input.genero,
     email,
     password: input.password,
+    nombre,
+    apellido,
   };
-
-  if (input.genero === "X") {
-    const nombre = (input.nombre || "").trim();
-    const apellido = (input.apellido || "").trim();
-    if (!nombre) throw new Error("Ingresá tu nombre.");
-    if (!apellido) throw new Error("Ingresá tu apellido.");
-    datos.nombre = nombre;
-    datos.apellido = apellido;
-  }
 
   if (!isValidEmail(email)) throw new Error("Ingresá un correo electrónico válido.");
   assertValidPassword(input.password);

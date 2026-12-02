@@ -88,8 +88,15 @@ async function leerRespuesta<T>(res: Response, conSesion: boolean): Promise<T> {
     datos = null;
   }
   if (res.status === 401 && conSesion) alExpirarSesion?.();
-  if (!res.ok) throw new Error(datos?.error ?? "El servidor no pudo completar la operación.");
+  if (!res.ok) throw new ErrorDelServidor(datos?.error ?? "El servidor no pudo completar la operación.", res.status);
   return datos as T;
+}
+
+// Lleva el código HTTP para las pantallas que distinguen casos (por ejemplo, un 404 al editar una mesa).
+export class ErrorDelServidor extends Error {
+  constructor(mensaje: string, readonly status: number) {
+    super(mensaje);
+  }
 }
 
 async function pedir<T>(
@@ -254,6 +261,8 @@ export interface MesaApi {
   direccion: string | null;
   localidad: string | null;
   horario: string | null;
+  telefono?: string | null;
+  email?: string | null;
   esGeneral: boolean;
   sectorId: number | null;
   sector?: { id: number; nombre: string } | null;
@@ -261,6 +270,18 @@ export interface MesaApi {
 
 export function pedirMesas() {
   return pedir<MesaApi[]>("/mesas");
+}
+
+// El Empleado solo puede cambiar estos tres datos, y solo en las mesas de su sector que no
+// comparte con otro (si no, el server responde 404). Ninguno se puede vaciar.
+export interface DatosDeContactoDeMesa {
+  horario?: string;
+  telefono?: string;
+  email?: string;
+}
+
+export function editarMesa(id: number, datos: DatosDeContactoDeMesa) {
+  return pedir<{ mensaje: string; mesa: MesaApi }>(`/mesas/${id}`, { metodo: "PATCH", cuerpo: datos });
 }
 
 export interface TramiteDetalleApi extends TramiteApi {
@@ -322,12 +343,14 @@ export function pedirMisConsultas() {
 export interface FiltrosDeMetricas {
   desde?: string;
   hasta?: string;
+  tramiteId?: number;
 }
 
 function rutaDeMetrica(ruta: string, filtros: FiltrosDeMetricas) {
   const partes: string[] = [];
   if (filtros.desde) partes.push(`desde=${encodeURIComponent(filtros.desde)}`);
   if (filtros.hasta) partes.push(`hasta=${encodeURIComponent(filtros.hasta)}`);
+  if (filtros.tramiteId !== undefined) partes.push(`tramiteId=${filtros.tramiteId}`);
   if (partes.length === 0) return ruta;
   return `${ruta}?${partes.join("&")}`;
 }
@@ -362,19 +385,42 @@ export interface SatisfaccionApi {
   }[];
 }
 
-export function pedirSatisfaccion(filtros: FiltrosDeMetricas = {}) {
-  return pedir<SatisfaccionApi>(rutaDeMetrica("/metricas/calificaciones", filtros));
+export interface CantidadPorMotivoApi {
+  motivo: string;
+  cantidad: number;
 }
 
+// Lo que recibe el Empleado en /metricas/calificaciones: solo los "no me sirvió" de los trámites
+// de sus sectores que tienen alguno, de más a menos. Sin porcentajes ni útiles.
+export interface QuejasPorTramiteApi {
+  porTramite: {
+    tramiteId: number;
+    nombre: string | null;
+    noUtiles: number;
+    porMotivo: CantidadPorMotivoApi[];
+    sinMotivo: number;
+  }[];
+}
+
+export function esQuejasPorTramite(datos: SatisfaccionApi | QuejasPorTramiteApi | null): datos is QuejasPorTramiteApi {
+  return !!datos && !("total" in datos);
+}
+
+export function pedirSatisfaccion(filtros: FiltrosDeMetricas = {}) {
+  return pedir<SatisfaccionApi | QuejasPorTramiteApi>(rutaDeMetrica("/metricas/calificaciones", filtros));
+}
+
+// Al Empleado no le llegan textoConsulta, respuesta, topico ni tramiteId: trae tramite { id, nombre }.
 interface CalificacionApi {
   id: number;
   fecha: string;
-  textoConsulta: string;
-  respuesta: string | null;
+  textoConsulta?: string;
+  respuesta?: string | null;
   calificacion: number;
   motivoCalificacion: string | null;
-  topico: string | null;
-  tramiteId: number | null;
+  topico?: string | null;
+  tramiteId?: number | null;
+  tramite?: { id: number; nombre: string | null } | null;
 }
 
 export interface ReporteDeCalificacionesApi {
@@ -383,7 +429,7 @@ export interface ReporteDeCalificacionesApi {
     utiles: number;
     noUtiles: number;
     satisfaccion: number | null;
-    porMotivo: { motivo: string; cantidad: number }[];
+    porMotivo: CantidadPorMotivoApi[];
     sinMotivo: number;
     porTopico: { topico: string; cantidad: number }[];
   };

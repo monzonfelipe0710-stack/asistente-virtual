@@ -14,6 +14,7 @@ import {
   subirDocumento,
   type ArchivoElegido,
   type DocumentoApi,
+  type MesaApi,
   type TramiteDetalleApi,
 } from "@/compartido/lib/backend";
 import { formatDate } from "@/compartido/utils/date";
@@ -27,6 +28,7 @@ import { Modal } from "@/compartido/ui/Modal";
 import { Segmented } from "@/compartido/ui/Segmented";
 import { Text } from "@/compartido/ui/Text";
 import { useToast } from "@/compartido/ui/Toast";
+import { EditarMesaModal } from "./EditarMesaModal";
 
 const MAX_ARCHIVO = 10 * 1024 * 1024;
 const TIPOS_PERMITIDOS = [
@@ -101,6 +103,7 @@ export function TramiteDetalle({
   tramiteId,
   version,
   puedeGestionar,
+  sectoresPropios = [],
   trabajando,
   onClose,
   onEditar,
@@ -111,6 +114,8 @@ export function TramiteDetalle({
   tramiteId: number;
   version: number;
   puedeGestionar: boolean;
+  // Sectores del Empleado: puede editar horario, teléfono y correo de las mesas de esos sectores.
+  sectoresPropios?: number[];
   trabajando: boolean;
   onClose: () => void;
   onEditar?: (tramite: TramiteDetalleApi) => void;
@@ -135,6 +140,7 @@ export function TramiteDetalle({
   const [urlEditada, setUrlEditada] = useState("");
   const [archivoNuevo, setArchivoNuevo] = useState<ArchivoSeleccionado | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [editandoMesa, setEditandoMesa] = useState<MesaApi | null>(null);
 
   const cargarDocumentos = useCallback(async () => {
     setDocumentos(await pedirDocumentos(tramiteId));
@@ -287,6 +293,20 @@ export function TramiteDetalle({
     }
   }
 
+  // Las generales y las de otros sectores no se ofrecen. Las compartidas con otro sector el server
+  // las rechaza con 404, y el formulario lo explica.
+  function puedeEditarMesa(mesa: MesaApi | null): mesa is MesaApi {
+    return !!mesa && !mesa.esGeneral && mesa.sectorId != null && sectoresPropios.includes(mesa.sectorId);
+  }
+
+  function alGuardarMesa(actualizada: MesaApi) {
+    setTramite((t) =>
+      t ? { ...t, mesas: t.mesas.map((m) => (m.mesaId === actualizada.id ? { ...m, mesa: { ...m.mesa, ...actualizada } } : m)) } : t
+    );
+    setEditandoMesa(null);
+    push("Mesa actualizada. El chat ya usa los datos nuevos.");
+  }
+
   function armarPie() {
     if (puedeGestionar && tramite) {
       return <Btn label="Editar" onPress={() => onEditar?.(tramite)} disabled={trabajando} />;
@@ -314,7 +334,7 @@ export function TramiteDetalle({
   return (
     <>
       <Modal
-        open={borrandoDocumento === null && editando === null}
+        open={borrandoDocumento === null && editando === null && editandoMesa === null}
         title={tramite?.nombre ?? "Trámite"}
         onClose={onClose}
         footer={armarPie()}
@@ -357,11 +377,21 @@ export function TramiteDetalle({
             {tramite.mesas.length === 0 ? (
               <Text style={[Type.meta, { color: C.ink2 }]}>Sin mesas asignadas.</Text>
             ) : (
-              tramite.mesas.map((m) => (
-                <Text key={m.mesaId} style={[Type.body, { color: C.ink2 }]}>
-                  {m.mesa?.nombre ?? `Mesa #${m.mesaId}`}
-                </Text>
-              ))
+              tramite.mesas.map((m) => {
+                const contacto = [m.mesa?.horario, m.mesa?.telefono, m.mesa?.email].filter(Boolean).join(" · ");
+                const mesa = m.mesa;
+                return (
+                  <View key={m.mesaId} style={[styles.documento, { borderBottomColor: C.border }]}>
+                    <View style={styles.datosDelDocumento}>
+                      <Text style={[Type.body, { color: C.ink }]}>{mesa?.nombre ?? `Mesa #${m.mesaId}`}</Text>
+                      {!!contacto && <Text style={[Type.meta, { color: C.ink2 }]}>{contacto}</Text>}
+                    </View>
+                    {puedeEditarMesa(mesa) && (
+                      <Btn label="Editar" variant="ghost" size="md" onPress={() => setEditandoMesa(mesa)} />
+                    )}
+                  </View>
+                );
+              })
             )}
 
             <Text style={[Type.label, { color: C.ink }]}>Documentos ({documentos.length})</Text>
@@ -489,6 +519,10 @@ export function TramiteDetalle({
           <Text style={[Type.meta, { color: C.ink3 }]}>{formatFileSize(archivoNuevo.size)}</Text>
         )}
       </Modal>
+
+      {editandoMesa && (
+        <EditarMesaModal mesa={editandoMesa} onClose={() => setEditandoMesa(null)} onGuardada={alGuardarMesa} />
+      )}
 
       <Modal
         open={borrandoDocumento !== null}

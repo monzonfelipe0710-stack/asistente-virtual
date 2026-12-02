@@ -10,6 +10,7 @@ import {
   type ConsultaSinRespuestaApi,
   type ConsultasPorTramiteApi,
   type FiltrosDeMetricas,
+  type QuejasPorTramiteApi,
   type ResumenDeConsultasApi,
   type SatisfaccionApi,
 } from "@/compartido/lib/backend";
@@ -46,7 +47,8 @@ export function useMetricas() {
   const [porTramite, setPorTramite] = useState<ConsultasPorTramiteApi[]>([]);
   const [sinRespuesta, setSinRespuesta] = useState<ConsultaSinRespuestaApi[]>([]);
   const [resumen, setResumen] = useState<ResumenDeConsultasApi | null>(null);
-  const [satisfaccion, setSatisfaccion] = useState<SatisfaccionApi | null>(null);
+  // Administración recibe SatisfaccionApi; el Empleado, solo las quejas por trámite.
+  const [satisfaccion, setSatisfaccion] = useState<SatisfaccionApi | QuejasPorTramiteApi | null>(null);
   const [periodo, setPeriodo] = useState<Periodo>("Todo");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
