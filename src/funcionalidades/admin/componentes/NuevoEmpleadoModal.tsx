@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
 
 import { Btn } from "@/compartido/ui/Btn";
 import { Field } from "@/compartido/ui/Field";
 import { Input } from "@/compartido/ui/Input";
 import { Modal } from "@/compartido/ui/Modal";
 import { PasswordInput } from "@/compartido/ui/PasswordInput";
-import { Text } from "@/compartido/ui/Text";
-import { Toggle } from "@/compartido/ui/Toggle";
-import { Spacing, Type, useColors } from "@/compartido/constantes/theme";
 import { assertValidPassword, isValidEmail, normalizeEmail } from "@/compartido/sesion/auth";
 import { mensajeDeError, pedirSectores, type EmpleadoDatos, type SectorApi } from "@/compartido/lib/backend";
+import { SelectorDeSectores } from "./SelectorDeSectores";
 
 function validarDatosDeEmpleado(nombre: string, correo: string, password: string) {
   if (!nombre.trim()) throw new Error("Ingresá el nombre.");
@@ -27,7 +24,6 @@ export function NuevoEmpleadoModal({
   onClose: () => void;
   onCrear: (datos: EmpleadoDatos) => Promise<void>;
 }) {
-  const C = useColors();
   const [sectores, setSectores] = useState<SectorApi[]>([]);
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
@@ -50,13 +46,6 @@ export function NuevoEmpleadoModal({
       activo = false;
     };
   }, [open]);
-
-  function alternar(id: number) {
-    setElegidos((actuales) => {
-      if (actuales.includes(id)) return actuales.filter((x) => x !== id);
-      return [...actuales, id];
-    });
-  }
 
   function cerrar() {
     setNombre("");
@@ -116,30 +105,8 @@ export function NuevoEmpleadoModal({
       </Field>
 
       <Field label="Sectores" error={error || undefined}>
-        <View>
-          {sectores.map((sector) => (
-            <Pressable
-              key={sector.id}
-              onPress={() => alternar(sector.id)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: elegidos.includes(sector.id) }}
-              style={styles.fila}
-            >
-              <Text style={[Type.rowTitle, { color: C.ink, flex: 1 }]}>{sector.nombre}</Text>
-              <Toggle value={elegidos.includes(sector.id)} />
-            </Pressable>
-          ))}
-        </View>
+        <SelectorDeSectores sectores={sectores} elegidos={elegidos} onCambiar={setElegidos} />
       </Field>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  fila: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing[3],
-    minHeight: 48,
-  },
-});

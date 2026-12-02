@@ -513,6 +513,19 @@ export function pedirMisSectores() {
   return pedir<SectorApi[]>("/usuarios/me/sectores");
 }
 
+// Solo Administración. El server solo acepta cuentas de Empleado (con otro rol responde 409).
+export function pedirSectoresDeUsuario(usuarioId: string) {
+  return pedir<SectorApi[]>(`/usuarios/${usuarioId}/sectores`);
+}
+
+// Reemplaza todos los sectores del Empleado por los que se mandan (puede ser ninguno).
+export function asignarSectoresAUsuario(usuarioId: string, sectorIds: number[]) {
+  return pedir<{ mensaje: string; sectores: SectorApi[] }>(`/usuarios/${usuarioId}/sectores`, {
+    metodo: "PUT",
+    cuerpo: { sectorIds },
+  });
+}
+
 export function pedirDocumentos(tramiteId: number) {
   return pedir<DocumentoApi[]>(`/tramites/${tramiteId}/documentos`);
 }

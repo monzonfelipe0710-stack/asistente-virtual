@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -10,9 +10,10 @@ import { useAuth } from "@/compartido/sesion/AuthContext";
 import { useCuentas } from "@/funcionalidades/admin/hooks/useCuentas";
 import { rolesDePersonal, type AuthRole, type AuthUser } from "@/compartido/sesion/auth";
 import { formatDate } from "@/compartido/utils/date";
-import { mensajeDeError } from "@/compartido/lib/backend";
+import { mensajeDeError, pedirSectoresDeUsuario, type SectorApi } from "@/compartido/lib/backend";
 import { TONO_DEL_ESTADO } from "@/compartido/sesion/tonoDelEstado";
 import { NuevoEmpleadoModal } from "@/funcionalidades/admin/componentes/NuevoEmpleadoModal";
+import { EditarSectoresModal } from "@/funcionalidades/admin/componentes/EditarSectoresModal";
 import { Badge } from "@/compartido/ui/Badge";
 import { Btn } from "@/compartido/ui/Btn";
 import { Icon } from "@/compartido/ui/Icon";
@@ -109,15 +110,30 @@ function FilaDeUsuario({ user, onPress }: { user: AuthUser; onPress: () => void 
   );
 }
 
+// null mientras carga; "error" si no se pudieron traer.
+type SectoresDelEmpleado = SectorApi[] | null | "error";
+
+function textoDeSectores(sectores: SectoresDelEmpleado) {
+  if (sectores === null) return "Cargando…";
+  if (sectores === "error") return "No disponible";
+  if (sectores.length === 0) return "Sin sectores";
+  return sectores.map((s) => s.nombre).join(", ");
+}
+
 function DetalleDeUsuario({
   user,
   esMiCuenta,
   suspendida,
+  sectores,
+  onEditarSectores,
 }: {
   user: AuthUser;
   esMiCuenta: boolean;
   suspendida: boolean;
+  sectores: SectoresDelEmpleado;
+  onEditarSectores: () => void;
 }) {
+  const esEmpleado = user.role === "Empleado";
   const C = useColors();
   const estado = obtenerEstado(user);
   const tonoDelEstado = TONO_DEL_ESTADO[estado] ?? "muted";
@@ -128,11 +144,22 @@ function DetalleDeUsuario({
       <KeyValueCard>
         <KeyValue label="Correo" value={user.email} />
         <KeyValue label="Rol" value={user.role} />
+        {/* Los sectores solo existen para el Empleado: el server no deja asignárselos a otro rol. */}
+        {esEmpleado && <KeyValue label="Sectores" value={textoDeSectores(sectores)} />}
         <KeyValue label="Estado">
           <Badge label={estado} tone={tonoDelEstado} />
         </KeyValue>
         <KeyValue label="Alta" value={formatDate(user.createdAt)} />
       </KeyValueCard>
+      {esEmpleado && (
+        <Btn
+          label="Editar sectores"
+          variant="secondary"
+          size="md"
+          onPress={onEditarSectores}
+          disabled={sectores === null || sectores === "error"}
+        />
+      )}
       <Text style={[Type.meta, { color: C.ink2 }]}>{mensaje}</Text>
     </>
   );
@@ -148,11 +175,29 @@ export default function UserTable() {
   const [selected, setSelected] = useState<AuthUser | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [creando, setCreando] = useState(false);
+  const [sectores, setSectores] = useState<SectoresDelEmpleado>(null);
+  const [editandoSectores, setEditandoSectores] = useState(false);
+  // Evita que una respuesta tardía muestre los sectores de otra cuenta.
+  const pedidoDeSectores = useRef<string | null>(null);
   const { cuentas, cargando, error, cambiarEstado, crear } = useCuentas();
 
   const filtered = useMemo(() => {
     return filtrarCuentas(cuentas, search, roleFilter);
   }, [cuentas, search, roleFilter]);
+
+  function abrirDetalle(cuenta: AuthUser) {
+    setSelected(cuenta);
+    setSectores(null);
+    pedidoDeSectores.current = cuenta.id;
+    if (cuenta.role !== "Empleado") return;
+    pedirSectoresDeUsuario(cuenta.id)
+      .then((lista) => {
+        if (pedidoDeSectores.current === cuenta.id) setSectores(lista);
+      })
+      .catch(() => {
+        if (pedidoDeSectores.current === cuenta.id) setSectores("error");
+      });
+  }
 
   const esMiCuenta = selected?.id === yo?.id;
   const suspendida = selected?.status === "Suspendido";
@@ -215,14 +260,14 @@ export default function UserTable() {
 
       <View>
         {filtered.map((user) => (
-          <FilaDeUsuario key={user.id} user={user} onPress={() => setSelected(user)} />
+          <FilaDeUsuario key={user.id} user={user} onPress={() => abrirDetalle(user)} />
         ))}
 
         {!cargando && filtered.length === 0 && <EmptyState title="Sin resultados." />}
       </View>
 
       <Modal
-        open={selected !== null}
+        open={selected !== null && !editandoSectores}
         title={selected?.name ?? ""}
         onClose={() => setSelected(null)}
         footer={
@@ -236,9 +281,28 @@ export default function UserTable() {
         }
       >
         {!!selected && (
-          <DetalleDeUsuario user={selected} esMiCuenta={esMiCuenta} suspendida={suspendida} />
+          <DetalleDeUsuario
+            user={selected}
+            esMiCuenta={esMiCuenta}
+            suspendida={suspendida}
+            sectores={sectores}
+            onEditarSectores={() => setEditandoSectores(true)}
+          />
         )}
       </Modal>
+
+      {!!selected && editandoSectores && Array.isArray(sectores) && (
+        <EditarSectoresModal
+          empleado={selected}
+          actuales={sectores}
+          onClose={() => setEditandoSectores(false)}
+          onGuardados={(nuevos, mensaje) => {
+            setSectores(nuevos);
+            setEditandoSectores(false);
+            push(mensaje);
+          }}
+        />
+      )}
     </Screen>
   );
 }
