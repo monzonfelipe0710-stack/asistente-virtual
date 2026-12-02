@@ -95,7 +95,9 @@ function ToastPill({ message, visible, arriba = false }: { message: string; visi
           },
         ]}
       >
-        <Text style={[styles.message, { color: C.canvas }]}>{message}</Text>
+        <Text style={[styles.message, { color: C.canvas }]} numberOfLines={2}>
+          {message}
+        </Text>
       </Animated.View>
     </View>
   );

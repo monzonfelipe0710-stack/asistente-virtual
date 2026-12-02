@@ -13,7 +13,7 @@ import { formatDate } from "@/compartido/utils/date";
 import { mensajeDeError, pedirSectoresDeUsuario, type SectorApi } from "@/compartido/lib/backend";
 import { TONO_DEL_ESTADO } from "@/compartido/sesion/tonoDelEstado";
 import { NuevoEmpleadoModal } from "@/funcionalidades/admin/componentes/NuevoEmpleadoModal";
-import { EditarSectoresModal, enumerar } from "@/funcionalidades/admin/componentes/EditarSectoresModal";
+import { EditarSectoresModal } from "@/funcionalidades/admin/componentes/EditarSectoresModal";
 import { Badge } from "@/compartido/ui/Badge";
 import { Btn } from "@/compartido/ui/Btn";
 import { Icon } from "@/compartido/ui/Icon";
@@ -299,11 +299,7 @@ export default function UserTable() {
           onGuardados={(nuevos) => {
             setSectores(nuevos);
             setEditandoSectores(false);
-            push(
-              nuevos.length === 0
-                ? `Listo. ${selected.name} quedó sin sectores.`
-                : `Listo. ${selected.name} ahora trabaja en ${enumerar(nuevos.map((s) => s.nombre))}.`
-            );
+            push("Sectores editados correctamente");
           }}
         />
       )}

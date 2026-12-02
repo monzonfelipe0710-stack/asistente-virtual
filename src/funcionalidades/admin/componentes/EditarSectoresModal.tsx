@@ -14,10 +14,11 @@ import { Text } from "@/compartido/ui/Text";
 import { Radius, Spacing, Type, useColors } from "@/compartido/constantes/theme";
 import { SelectorDeSectores } from "./SelectorDeSectores";
 
-// "Tránsito", "Tránsito y Policía", "Tránsito, Policía y Registro Civil".
-export function enumerar(nombres: string[]) {
-  if (nombres.length <= 1) return nombres.join("");
-  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+// "Tránsito", "Tránsito y Policía"; con más de dos, solo la cantidad para que el aviso sea corto.
+function nombrarSectores(nombres: string[]) {
+  if (nombres.length === 1) return nombres[0];
+  if (nombres.length === 2) return `${nombres[0]} y ${nombres[1]}`;
+  return `${nombres.length} sectores`;
 }
 
 // Explica, antes de guardar, qué cambia para el Empleado con los sectores elegidos.
@@ -27,7 +28,7 @@ function avisoDelCambio(nombre: string, actuales: SectorApi[], elegidos: number[
     return `Si guardás así, ${nombre} se queda sin sectores y no va a poder crear ni editar trámites hasta que le asignes uno.`;
   }
   if (quitados.length > 0) {
-    return `${nombre} va a dejar de poder editar los trámites de ${enumerar(quitados)}. Los trámites no se borran: siguen en el sistema y en el chat.`;
+    return `${nombre} va a dejar de poder editar los trámites de ${nombrarSectores(quitados)}. Los trámites no se borran: siguen en el sistema y en el chat.`;
   }
   return null;
 }
