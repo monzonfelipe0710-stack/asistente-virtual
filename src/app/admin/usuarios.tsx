@@ -115,7 +115,7 @@ type SectoresDelEmpleado = SectorApi[] | null | "error";
 
 function textoDeSectores(sectores: SectoresDelEmpleado) {
   if (sectores === null) return "Cargando…";
-  if (sectores === "error") return "No disponible";
+  if (sectores === "error") return "No se pudieron cargar";
   if (sectores.length === 0) return "Sin sectores";
   return sectores.map((s) => s.nombre).join(", ");
 }
@@ -126,12 +126,14 @@ function DetalleDeUsuario({
   suspendida,
   sectores,
   onEditarSectores,
+  onReintentarSectores,
 }: {
   user: AuthUser;
   esMiCuenta: boolean;
   suspendida: boolean;
   sectores: SectoresDelEmpleado;
   onEditarSectores: () => void;
+  onReintentarSectores: () => void;
 }) {
   const esEmpleado = user.role === "Empleado";
   const C = useColors();
@@ -151,13 +153,16 @@ function DetalleDeUsuario({
         </KeyValue>
         <KeyValue label="Alta" value={formatDate(user.createdAt)} />
       </KeyValueCard>
-      {esEmpleado && (
+      {esEmpleado && sectores === "error" && (
+        <Btn label="Reintentar" icon="sync" variant="secondary" size="md" onPress={onReintentarSectores} />
+      )}
+      {esEmpleado && sectores !== "error" && (
         <Btn
           label="Editar sectores"
           variant="secondary"
           size="md"
           onPress={onEditarSectores}
-          disabled={sectores === null || sectores === "error"}
+          disabled={sectores === null}
         />
       )}
       <Text style={[Type.meta, { color: C.ink2 }]}>{mensaje}</Text>
@@ -185,8 +190,7 @@ export default function UserTable() {
     return filtrarCuentas(cuentas, search, roleFilter);
   }, [cuentas, search, roleFilter]);
 
-  function abrirDetalle(cuenta: AuthUser) {
-    setSelected(cuenta);
+  function cargarSectores(cuenta: AuthUser) {
     setSectores(null);
     pedidoDeSectores.current = cuenta.id;
     if (cuenta.role !== "Empleado") return;
@@ -197,6 +201,11 @@ export default function UserTable() {
       .catch(() => {
         if (pedidoDeSectores.current === cuenta.id) setSectores("error");
       });
+  }
+
+  function abrirDetalle(cuenta: AuthUser) {
+    setSelected(cuenta);
+    cargarSectores(cuenta);
   }
 
   const esMiCuenta = selected?.id === yo?.id;
@@ -287,6 +296,7 @@ export default function UserTable() {
             suspendida={suspendida}
             sectores={sectores}
             onEditarSectores={() => setEditandoSectores(true)}
+            onReintentarSectores={() => cargarSectores(selected)}
           />
         )}
       </Modal>

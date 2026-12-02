@@ -11,6 +11,7 @@ import type { AuthUser } from "@/compartido/sesion/auth";
 import { Btn } from "@/compartido/ui/Btn";
 import { Modal } from "@/compartido/ui/Modal";
 import { Text } from "@/compartido/ui/Text";
+import { useToast } from "@/compartido/ui/Toast";
 import { Radius, Spacing, Type, useColors } from "@/compartido/constantes/theme";
 import { SelectorDeSectores } from "./SelectorDeSectores";
 
@@ -46,6 +47,7 @@ export function EditarSectoresModal({
   onGuardados: (sectores: SectorApi[], mensaje: string) => void;
 }) {
   const C = useColors();
+  const push = useToast();
   const [sectores, setSectores] = useState<SectorApi[] | null>(null);
   const [elegidos, setElegidos] = useState<number[]>(actuales.map((s) => s.id));
   const [error, setError] = useState("");
@@ -74,7 +76,10 @@ export function EditarSectoresModal({
       const { mensaje, sectores: nuevos } = await asignarSectoresAUsuario(empleado.id, elegidos);
       onGuardados(nuevos, mensaje);
     } catch (e) {
-      setError(mensajeDeError(e, "No se pudieron guardar los sectores."));
+      // También como aviso: con muchos sectores, el texto en rojo queda al final de la lista.
+      const mensaje = mensajeDeError(e, "No se pudieron guardar los sectores.");
+      setError(mensaje);
+      push(mensaje);
     } finally {
       setGuardando(false);
     }
