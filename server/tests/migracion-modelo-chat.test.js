@@ -1,21 +1,43 @@
 import './helpers/base-de-prueba.js';
-import { describe, it, after } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PrismaClient } from '@prisma/client';
 
-const { default: prisma } = await import('../src/config/prisma.js');
 const { MODELOS_DEL_CATALOGO, modeloDelCatalogo } = await import('../src/config/modelos-chat.js');
 
 const SERVIDOR = fileURLToPath(new URL('..', import.meta.url));
 const MIGRACION = fileURLToPath(new URL('../prisma/migrations/20261117120000_selector_modelo_chat/migration.sql', import.meta.url));
 const esTemporal = /@(localhost|127\.0\.0\.1):55432\//.test(process.env.DATABASE_URL ?? '');
 
-const aplicar = () =>
-  spawnSync(process.execPath, ['node_modules/prisma/build/index.js', 'db', 'execute', '--file', MIGRACION, '--url', process.env.DATABASE_URL], { cwd: SERVIDOR, encoding: 'utf8' });
+// Reaplicar la migración toma locks exclusivos: se hace en una base propia del mismo contenedor, no
+// en la que comparten los demás archivos que corren en paralelo.
+const NOMBRE = `migracion_modelo_chat_${process.pid}`;
+const URL_AISLADA = (() => {
+  const u = new URL(process.env.DATABASE_URL ?? 'postgresql://x@localhost:55432/postgres');
+  u.pathname = `/${NOMBRE}`;
+  return u.toString();
+})();
+const compartida = new PrismaClient();
+const prisma = new PrismaClient({ datasources: { db: { url: URL_AISLADA } } });
+
+const cliPrisma = (...args) =>
+  spawnSync(process.execPath, ['node_modules/prisma/build/index.js', ...args], { cwd: SERVIDOR, encoding: 'utf8', env: { ...process.env, DATABASE_URL: URL_AISLADA } });
+const aplicar = () => cliPrisma('db', 'execute', '--file', MIGRACION, '--url', URL_AISLADA);
 
 describe('migración del selector de modelo', { skip: !esTemporal && 'solo contra la base temporal de Docker' }, () => {
-  after(() => prisma.$disconnect());
+  before(async () => {
+    await compartida.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${NOMBRE}" WITH (FORCE)`);
+    await compartida.$executeRawUnsafe(`CREATE DATABASE "${NOMBRE}"`);
+    const r = cliPrisma('migrate', 'deploy');
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  });
+  after(async () => {
+    await prisma.$disconnect();
+    await compartida.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${NOMBRE}" WITH (FORCE)`);
+    await compartida.$disconnect();
+  });
 
   it('se aplica dos veces seguidas sin error y no duplica nada', () => {
     for (let i = 0; i < 2; i++) {
