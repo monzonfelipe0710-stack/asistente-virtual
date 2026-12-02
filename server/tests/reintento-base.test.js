@@ -3,6 +3,9 @@ import { describe, it, before, beforeEach, after, afterEach, mock } from 'node:t
 import assert from 'node:assert/strict';
 import { Prisma } from '@prisma/client';
 import { jsonDeSalida } from './helpers/formato-stream.js';
+import { fijarEntornoDePrueba } from './helpers/entorno-de-prueba.js';
+
+fijarEntornoDePrueba();
 
 // El reintento ante una caída de la base (Neon que tarda en despertar, un corte de red): el helper
 // solo y el chat de punta a punta por HTTP, con la base simulada (config/prisma.js reemplazado por

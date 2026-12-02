@@ -7,6 +7,9 @@ import { Prisma } from '@prisma/client';
 import prisma from '../src/config/prisma.js';
 import { huellaDeGrupo } from '../src/utils/huella.js';
 import { enElFormato } from './helpers/formato-stream.js';
+import { fijarEntornoDePrueba } from './helpers/entorno-de-prueba.js';
+
+fijarEntornoDePrueba();
 
 // El modelo, la búsqueda y el registro de consultas se simulan; el trámite de prueba
 // se crea en la base (sin publicar) y se borra al terminar.

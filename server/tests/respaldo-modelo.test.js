@@ -4,6 +4,9 @@ import { describe, it, before, beforeEach, after, afterEach, mock } from 'node:t
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { jsonDeSalida } from './helpers/formato-stream.js';
+import { fijarEntornoDePrueba } from './helpers/entorno-de-prueba.js';
+
+fijarEntornoDePrueba();
 
 // Un OpenAI falso que contesta según el modelo pedido: los parámetros que manda cada modelo y el
 // respaldo con el modelo por defecto (solo ante fallas transitorias, de cuota o timeout, si queda

@@ -3,6 +3,9 @@ import 'dotenv/config';
 import { describe, it, before, beforeEach, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { crudoDe } from './helpers/formato-stream.js';
+import { fijarEntornoDePrueba } from './helpers/entorno-de-prueba.js';
+
+fijarEntornoDePrueba();
 
 // El modelo en el chat: se resuelve una vez por consulta y el mismo va a la corrección de tipeo, a la
 // respuesta (normal o stream), a la caché (en la clave) y al registro. Si responde el de respaldo,

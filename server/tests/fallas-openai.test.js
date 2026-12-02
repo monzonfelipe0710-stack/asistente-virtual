@@ -4,6 +4,9 @@ import { describe, it, before, beforeEach, after, afterEach, mock } from 'node:t
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { conEsquema, enElFormato } from './helpers/formato-stream.js';
+import { fijarEntornoDePrueba } from './helpers/entorno-de-prueba.js';
+
+fijarEntornoDePrueba();
 
 // Un OpenAI falso local simula cada falla; el chat se prueba de punta a punta por HTTP con los
 // controllers reales. La búsqueda y el registro de consultas se simulan (la búsqueda igual pide
