@@ -2,7 +2,7 @@ import './helpers/base-de-prueba.js';
 import 'dotenv/config';
 import { describe, it, before, beforeEach, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { jsonDeSalida } from './helpers/formato-stream.js';
+import { crudoDe } from './helpers/formato-stream.js';
 
 // El modelo en el chat: se resuelve una vez por consulta y el mismo va a la corrección de tipeo, a la
 // respuesta (normal o stream), a la caché (en la clave) y al registro. Si responde el de respaldo,
@@ -37,6 +37,11 @@ mock.module(servicio('services/busqueda.service.js'), {
 let llamadas;
 let salidaModelo;
 let respondeElRespaldo;
+let streamSinMeta;
+// Como el puerto real (core/ai/index.js): responde el respaldo solo si el modelo pedido tiene uno.
+const responderConRespaldo = (args) => {
+  if (respondeElRespaldo && args.modelo.respaldo) args.alResponder(args.modelo.respaldo);
+};
 mock.module(servicio('core/ai/index.js'), {
   namedExports: {
     ia: {
@@ -46,14 +51,14 @@ mock.module(servicio('core/ai/index.js'), {
       },
       generarRespuesta: async (args) => {
         llamadas.push({ ruta: 'normal', modelo: args.modelo?.id });
-        if (respondeElRespaldo) args.alResponder(args.modelo.respaldo);
+        responderConRespaldo(args);
         return JSON.stringify(salidaModelo);
       },
       async *generarRespuestaStream(args) {
         llamadas.push({ ruta: 'stream', modelo: args.modelo?.id });
-        if (respondeElRespaldo) args.alResponder(args.modelo.respaldo);
+        responderConRespaldo(args);
         const { respuesta, ...meta } = salidaModelo;
-        yield jsonDeSalida(meta, respuesta);
+        yield streamSinMeta ? respuesta : crudoDe(meta, respuesta);
       },
     },
   },
@@ -111,6 +116,7 @@ describe('el modelo en el chat', () => {
     llamadas = [];
     registros = [];
     respondeElRespaldo = false;
+    streamSinMeta = false;
     resultados = (texto) => (/pasaporte/.test(texto) ? { grupos: [{ id: tramite.id }], mejor: 0.36 } : { grupos: [], mejor: null });
     salidaModelo = { tipo: 'respuesta', saludo: '', tramiteId: tramite.id, respuesta: 'Se hace en persona.', tramitesUsados: [tramite.id], opciones: [] };
   });
@@ -159,6 +165,44 @@ describe('el modelo en el chat', () => {
       });
     });
   }
+
+  for (const incremental of ['true', 'false']) {
+    describe(`stream con STREAM_INCREMENTAL=${incremental}`, () => {
+      let anterior;
+      beforeEach(() => {
+        anterior = process.env.STREAM_INCREMENTAL;
+        process.env.STREAM_INCREMENTAL = incremental;
+      });
+      after(() => {
+        if (anterior === undefined) delete process.env.STREAM_INCREMENTAL;
+        else process.env.STREAM_INCREMENTAL = anterior;
+      });
+
+      it('si el respaldo responde el stream, el registro y la caché quedan con ese modelo, con un solo pedido', async () => {
+        respondeElRespaldo = true;
+        const r = await transmitir(turno('pasaporte'));
+        assert.equal(r.encontrado, true);
+        assert.deepEqual(llamadas, [{ ruta: 'stream', modelo: 'gpt-6-luna' }]);
+        assert.deepEqual(registros.map((x) => x.modelo), ['gpt-4o-mini']);
+        assert.notEqual(cache.obtener('pasaporte', 'gpt-4o-mini'), null);
+      });
+    });
+  }
+
+  it('con STREAM_INCREMENTAL=false, si el respaldo respondió el stream sin META válida, el pedido de nuevo va al respaldo', async (t) => {
+    const anterior = process.env.STREAM_INCREMENTAL;
+    process.env.STREAM_INCREMENTAL = 'false';
+    t.after(() => {
+      if (anterior === undefined) delete process.env.STREAM_INCREMENTAL;
+      else process.env.STREAM_INCREMENTAL = anterior;
+    });
+    respondeElRespaldo = true;
+    streamSinMeta = true;
+    const r = await transmitir(turno('pasaporte'));
+    assert.equal(r.encontrado, true);
+    assert.deepEqual(llamadas, [{ ruta: 'stream', modelo: 'gpt-6-luna' }, { ruta: 'normal', modelo: 'gpt-4o-mini' }]);
+    assert.deepEqual(registros.map((x) => x.modelo), ['gpt-4o-mini']);
+  });
 
   it('las dos rutas usan el mismo modelo para la misma consulta', async () => {
     await RUTAS.normal(turno('pasaporte'));
