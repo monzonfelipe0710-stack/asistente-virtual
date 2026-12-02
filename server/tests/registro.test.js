@@ -49,12 +49,32 @@ const cuilGuardado = async (dni) => (await prisma.usuario.findUnique({ where: { 
 
 const noVerificado = { statusCode: 422, message: 'No pudimos verificar tus datos en el padrón. Revisá el DNI y el sexo.' };
 
+// El modo del padrón se fija acá: no depende de PADRON_MODO del .env.
+const MODO_DEL_ENTORNO = process.env.PADRON_MODO;
+
 describe('registro de ciudadanos', () => {
   before(() => prisma.usuario.deleteMany({ where: { email: { endsWith: DOMINIO } } }));
-  beforeEach(() => { padron = {}; llamadas = []; });
+  beforeEach(() => { padron = {}; llamadas = []; process.env.PADRON_MODO = 'obligatorio'; });
   after(async () => {
+    if (MODO_DEL_ENTORNO === undefined) delete process.env.PADRON_MODO;
+    else process.env.PADRON_MODO = MODO_DEL_ENTORNO;
     await prisma.usuario.deleteMany({ where: { email: { endsWith: DOMINIO } } });
     await prisma.$disconnect();
+  });
+
+  describe('con PADRON_MODO=desactivado', () => {
+    beforeEach(() => { process.env.PADRON_MODO = 'desactivado'; });
+
+    it('no consulta el padrón y guarda el nombre y apellido tipeados, sin CUIL', async () => {
+      padron.M = persona('OTRO', 'NOMBRE', `20${'1'.repeat(8)}5`);
+      const dni = await dniLibre();
+      const res = await registrar({ dni, genero: 'M', nombre: 'Juan', apellido: 'Pérez' });
+
+      assert.equal(res.codigo, 201);
+      assert.deepEqual(llamadas, []);
+      assert.deepEqual(await guardado(dni), { nombre: 'Juan Pérez', genero: 'M' });
+      assert.equal(await cuilGuardado(dni), null);
+    });
   });
 
   it('con M o F consulta solo ese sexo y guarda el nombre del padrón, ignorando el tipeado', async () => {
