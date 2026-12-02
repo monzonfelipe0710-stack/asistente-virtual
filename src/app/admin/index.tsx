@@ -281,14 +281,6 @@ export default function Resumen() {
               )}
             </Seccion>
           )}
-
-          {/* Una consulta sin respuesta no encontró trámite, así que no es de ningún sector: el
-              server no se la manda al Empleado. */}
-          {!esSuper && (
-            <Seccion titulo="Consultas sin respuesta" detalle="Administración">
-              <Vacio texto="Disponible para Administración. Son preguntas que no encontraron ningún trámite, así que no pertenecen a un sector." />
-            </Seccion>
-          )}
         </>
       )}
 

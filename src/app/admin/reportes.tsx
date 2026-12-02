@@ -63,11 +63,8 @@ function calcularPorcentajeActivos(activos: number, totalCuentas: number) {
   return Math.round((activos / totalCuentas) * 100);
 }
 
-const SOLO_ADMINISTRACION = "Disponible para Administración";
-
 function textoDeSatisfaccion(satisfaccion: SatisfaccionApi | QuejasPorTramiteApi | null) {
-  if (esQuejasPorTramite(satisfaccion)) return SOLO_ADMINISTRACION;
-  if (!satisfaccion) return "respuestas útiles";
+  if (!satisfaccion || esQuejasPorTramite(satisfaccion)) return "respuestas útiles";
   if (satisfaccion.total === 0) return "sin calificaciones";
   return `${satisfaccion.utiles} útiles de ${satisfaccion.total}`;
 }
@@ -79,7 +76,8 @@ function valorDeSatisfaccion(satisfaccion: SatisfaccionApi | QuejasPorTramiteApi
 
 // Las cifras del chat salen de /metricas/resumen y /metricas/calificaciones, en el período elegido.
 // Sin respuesta y aclaraciones no tienen trámite: el server no las atribuye a un sector y al
-// Empleado se las manda en null. Tampoco le manda la satisfacción. Para él, esas cifras van en n/a.
+// Empleado se las manda en null. Tampoco le manda la satisfacción. Esas tres tarjetas solo las ve
+// Administración.
 function TarjetasResumen({
   resumen,
   satisfaccion,
@@ -96,7 +94,6 @@ function TarjetasResumen({
   tramitesAceptados: number;
 }) {
   const datos = cargando ? null : resumen;
-  const sinDato = cargando ? "—" : "n/a";
   return (
     <StatGrid>
       <StatCard
@@ -106,31 +103,34 @@ function TarjetasResumen({
         icon="eye"
         tone="info"
       />
-      <StatCard
-        label="Sin respuesta"
-        value={datos ? datos.respuestas.sinRespuesta : null}
-        textoSinValor={sinDato}
-        hint={veSinRespuesta ? "no encontraron trámite" : SOLO_ADMINISTRACION}
-        icon="bulb"
-        tone="brand"
-      />
-      <StatCard
-        label="Aclaraciones"
-        value={datos ? datos.aclaraciones : null}
-        textoSinValor={sinDato}
-        hint={veSinRespuesta ? "el chat pidió precisar" : SOLO_ADMINISTRACION}
-        icon="chat"
-        tone="muted"
-      />
-      <StatCard
-        label="Satisfacción"
-        value={cargando ? null : valorDeSatisfaccion(satisfaccion)}
-        textoSinValor={sinDato}
-        sufijo="%"
-        hint={textoDeSatisfaccion(satisfaccion)}
-        icon="checkDouble"
-        tone="ok"
-      />
+      {veSinRespuesta && (
+        <StatCard
+          label="Sin respuesta"
+          value={datos ? datos.respuestas.sinRespuesta : null}
+          hint="no encontraron trámite"
+          icon="bulb"
+          tone="brand"
+        />
+      )}
+      {veSinRespuesta && (
+        <StatCard
+          label="Aclaraciones"
+          value={datos ? datos.aclaraciones : null}
+          hint="el chat pidió precisar"
+          icon="chat"
+          tone="muted"
+        />
+      )}
+      {veSinRespuesta && (
+        <StatCard
+          label="Satisfacción"
+          value={cargando ? null : valorDeSatisfaccion(satisfaccion)}
+          sufijo="%"
+          hint={textoDeSatisfaccion(satisfaccion)}
+          icon="checkDouble"
+          tone="ok"
+        />
+      )}
       <StatCard
         label="Trámites"
         value={cantidadTramites}
@@ -260,33 +260,20 @@ function BloquePreguntasFrecuentes({ topTramites }: { topTramites: ConsultasPorT
   );
 }
 
-// Las consultas sin respuesta no encontraron trámite, así que no son de ningún sector: el Empleado
-// recibe una lista vacía, y se le muestra el aviso en lugar de "No hay consultas sin respuesta".
-function BloqueConsultasSinRespuesta({
-  sinRespuesta,
-  veSinRespuesta,
-}: {
-  sinRespuesta: ConsultaSinRespuestaApi[];
-  veSinRespuesta: boolean;
-}) {
+function BloqueConsultasSinRespuesta({ sinRespuesta }: { sinRespuesta: ConsultaSinRespuestaApi[] }) {
   const C = useColors();
   return (
     <View style={[styles.block, styles.blockNext, { gap: Spacing[2] }]}>
       <Text style={[Type.cardTitle, { color: C.ink }]}>
         Consultas sin respuesta
       </Text>
-      {!veSinRespuesta && (
-        <Text style={[Type.meta, { color: C.ink2 }]}>
-          {SOLO_ADMINISTRACION}. Son preguntas que no encontraron ningún trámite, así que no pertenecen a un sector.
-        </Text>
-      )}
-      {veSinRespuesta && sinRespuesta.slice(0, 10).map((c) => (
+      {sinRespuesta.slice(0, 10).map((c) => (
         <View key={c.id} style={styles.consultaSin}>
           <Text style={[Type.body, { color: C.ink }]}>{c.textoConsulta}</Text>
           <Text style={[Type.meta, { color: C.ink2 }]}>{formatDate(c.fecha)}</Text>
         </View>
       ))}
-      {veSinRespuesta && sinRespuesta.length === 0 && (
+      {sinRespuesta.length === 0 && (
         <Text style={[Type.meta, { color: C.ink2 }]}>No hay consultas sin respuesta.</Text>
       )}
     </View>
@@ -372,7 +359,8 @@ export default function Reportes() {
 
       <BloquePreguntasFrecuentes topTramites={stats.topTramites} />
 
-      <BloqueConsultasSinRespuesta sinRespuesta={sinRespuesta} veSinRespuesta={veSinRespuesta} />
+      {/* No tienen trámite, así que no son de ningún sector: solo las ve Administración. */}
+      {veSinRespuesta && <BloqueConsultasSinRespuesta sinRespuesta={sinRespuesta} />}
     </Screen>
   );
 }

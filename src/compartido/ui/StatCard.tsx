@@ -13,13 +13,10 @@ export function StatCard({
   tone = "brand",
   hint,
   sufijo,
-  textoSinValor = "—",
   style,
 }: {
   label: string;
   value: number | null;
-  // Lo que se muestra cuando no hay cifra: "—" mientras carga, o por ejemplo "n/a".
-  textoSinValor?: string;
   sufijo?: string;
   icon?: IconName;
   tone?: Tone;
@@ -41,7 +38,7 @@ export function StatCard({
       ]}
     >
       {value === null ? (
-        <Text style={[Type.figure, { color: C.ink }]}>{textoSinValor}</Text>
+        <Text style={[Type.figure, { color: C.ink }]}>—</Text>
       ) : (
         <View style={styles.cifra}>
           <CountUp value={value} style={[Type.figure, { color: C.ink }]} />
