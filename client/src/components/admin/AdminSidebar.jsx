@@ -308,6 +308,30 @@ export default function AdminSidebar({ open, onToggle }) {
               Cerrar sesión
             </span>
           </button>
+          {!open ? (
+            // Colapsada, el último botón expande la barra: la flecha de "Volver
+            // al inicio" sin texto no dejaba claro cómo recuperarla.
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Expandir barra lateral"
+              className="group side-nav-link sidebar-tooltip flex items-center justify-center rounded-lg cursor-pointer transition-colors duration-200 border-0 bg-transparent w-full"
+              style={{ color: "var(--sidebar-text)", padding: "12px 0" }}
+              data-tooltip="Expandir barra lateral"
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = "var(--sidebar-hover)";
+                e.currentTarget.style.color = "var(--sidebar-text-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = "transparent";
+                e.currentTarget.style.color = "var(--sidebar-text)";
+              }}
+            >
+              <span className="relative shrink-0">
+                <SidebarIcon path="M13 5l7 7-7 7M5 5l7 7-7 7" className="nav-icon" />
+              </span>
+            </button>
+          ) : (
           <NavLink
             to="/"
             className={() =>
@@ -341,6 +365,7 @@ export default function AdminSidebar({ open, onToggle }) {
               Volver al inicio
             </span>
           </NavLink>
+          )}
         </div>
       </div>
 
