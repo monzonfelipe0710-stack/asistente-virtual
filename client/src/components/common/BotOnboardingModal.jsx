@@ -40,16 +40,6 @@ const STEPS = [
     action: null,
   },
   {
-    id: "attach",
-    reaction: "playful",
-    kicker: "Adjuntar archivos",
-    title: "Botón de clip",
-    description: "Si necesitás aportar contexto, usá el clip para adjuntar una imagen relacionada con tu consulta (máximo 8 MB).",
-    route: "/chat",
-    target: "#chat-image-button",
-    action: null,
-  },
-  {
     id: "quick-topics",
     reaction: "happy",
     kicker: "Trámites más solicitados",
