@@ -1535,7 +1535,7 @@ export default function ChatWindow({ initialQuery = null }) {
               <div className="flex items-start gap-3 py-1" role="status" aria-live="polite">
                 <ChatBotAvatar reaction="thinking" size={36} speaking static={false} />
                 <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-line bg-paper px-4 py-3 shadow-sm">
-                  <p className="m-0 text-sm text-muted">Estoy buscando información del trámite…</p>
+                  <p className="m-0 text-sm text-muted">Estoy revisando el catálogo de trámites y armando la respuesta…</p>
                   <div className="mt-2 flex items-center gap-1.5" aria-hidden="true">
                     <span className="h-1.5 w-1.5 rounded-full bg-brand/70 animate-bounce [animation-delay:-0.24s]" />
                     <span className="h-1.5 w-1.5 rounded-full bg-brand/70 animate-bounce [animation-delay:-0.12s]" />
