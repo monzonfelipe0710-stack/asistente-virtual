@@ -1,4 +1,5 @@
 import axios from "axios";
+import { manejarErrorHttp } from "./cambioPassword.js";
 
 /**
  * Instancia única de Axios para toda la app.
@@ -8,9 +9,8 @@ import axios from "axios";
  *   intentar conectarse silenciosamente a localhost del navegador).
  * - El token y el handler 401 los aporta el store de sesión.
  */
-const apiBaseURL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? "http://localhost:3001" : "/");
+const env = import.meta.env ?? {};
+const apiBaseURL = env.VITE_API_URL || (env.DEV ? "http://localhost:3001" : "/");
 
 export const api = axios.create({
   baseURL: apiBaseURL,
@@ -19,6 +19,7 @@ export const api = axios.create({
 
 let getToken = () => null;
 let unauthorizedHandler = null;
+let passwordChangeHandler = null;
 
 export function setAuthTokenGetter(fn) {
   getToken = typeof fn === "function" ? fn : () => null;
@@ -26,6 +27,10 @@ export function setAuthTokenGetter(fn) {
 
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = typeof fn === "function" ? fn : null;
+}
+
+export function setPasswordChangeHandler(fn) {
+  passwordChangeHandler = typeof fn === "function" ? fn : null;
 }
 
 api.interceptors.request.use((config) => {
@@ -39,11 +44,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const status = error?.response?.status;
-    const skip = error?.config?.skipAuthHandler;
-    if (status === 401 && !skip) {
-      unauthorizedHandler?.();
-    }
+    manejarErrorHttp(error, {
+      alNoAutorizado: () => unauthorizedHandler?.(),
+      alCambioPendiente: () => passwordChangeHandler?.(),
+    });
     return Promise.reject(error);
   }
 );

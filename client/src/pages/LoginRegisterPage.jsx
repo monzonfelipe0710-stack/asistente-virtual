@@ -7,6 +7,8 @@ import { Kicker, DisplayTitle, Lead } from "../components/common/editorial";
 import { triggerOnboardingForUser } from "../lib/onboarding";
 import { promptSaveCredentials } from "../lib/credentialManager";
 import { apiErrorMessage } from "../lib/api";
+import { destinoTrasLogin } from "../lib/cambioPassword";
+import { useSessionStore } from "../store/session";
 
 function formatDni(value) {
   return value.replace(/\D/g, "").slice(0, 8);
@@ -112,7 +114,7 @@ export default function LoginRegisterPage() {
           password,
         });
         toast("¡Bienvenido/a de nuevo!", "success");
-        navigate(from, { replace: true });
+        navigate(destinoTrasLogin(useSessionStore.getState().usuario, from), { replace: true });
       } else {
         if (requiresNameAndLastName) {
           if (!nombre.trim() || !apellido.trim()) {

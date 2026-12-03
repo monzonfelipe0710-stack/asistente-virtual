@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { setAuthTokenGetter, setUnauthorizedHandler } from "../lib/api";
+import { setAuthTokenGetter, setPasswordChangeHandler, setUnauthorizedHandler } from "../lib/api";
 
 /**
  * Store de sesión (Zustand).
@@ -66,4 +66,12 @@ setUnauthorizedHandler(() => {
   if (window.location.pathname !== "/login") {
     window.location.assign("/login");
   }
+});
+
+// 403 PASSWORD_CHANGE_REQUIRED con una sesión ya abierta: se marca la cuenta y la guardia del
+// router lleva a la pantalla de cambio obligatorio.
+setPasswordChangeHandler(() => {
+  const { token, usuario, setSession } = useSessionStore.getState();
+  if (!token || !usuario || usuario.debeCambiarPassword) return;
+  setSession({ token, usuario: { ...usuario, debeCambiarPassword: true } });
 });

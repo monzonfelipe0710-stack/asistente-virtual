@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../common/Toast";
-import PasswordField from "../../common/PasswordField";
+import CambioPasswordForm from "../../common/CambioPasswordForm";
 import { useProfileData } from "../useProfileData";
 import {
   applyTheme,
@@ -19,12 +19,9 @@ import { formatDateTime, timeAgo } from "../../../utils/date";
 
 export default function Seguridad() {
   const data = useProfileData();
-  const { user, changePassword } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
 
-  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
-  const [pwError, setPwError] = useState("");
-  const [changing, setChanging] = useState(false);
   const [prefs, setPrefs] = useState(null);
   const [sessions, setSessions] = useState(null);
 
@@ -64,29 +61,6 @@ export default function Seguridad() {
     }
   }
 
-  async function handleChangePassword(e) {
-    e.preventDefault();
-    setPwError("");
-    if (pw.next.length < 8) {
-      setPwError("La contraseña nueva debe tener al menos 8 caracteres.");
-      return;
-    }
-    if (pw.next !== pw.confirm) {
-      setPwError("La confirmación no coincide con la contraseña nueva.");
-      return;
-    }
-    setChanging(true);
-    try {
-      await changePassword(pw.current, pw.next);
-      toast("Contraseña actualizada correctamente.", "success");
-      setPw({ current: "", next: "", confirm: "" });
-    } catch (err) {
-      setPwError(err.message || "No se pudo cambiar la contraseña.");
-    } finally {
-      setChanging(false);
-    }
-  }
-
   function handleCloseOtherSessions() {
     const keep = activeSessionId || "";
     endOtherSessions(user.id, keep);
@@ -107,15 +81,7 @@ export default function Seguridad() {
             </span>
             <h3 className="text-sm font-bold text-ink m-0">Cambiar contraseña</h3>
           </div>
-          <form onSubmit={handleChangePassword} className="space-y-3">
-            <PasswordField label="Contraseña actual" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" />
-            <PasswordField label="Contraseña nueva" value={pw.next} minLength={8} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" />
-            <PasswordField label="Confirmar contraseña nueva" value={pw.confirm} minLength={8} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" />
-            {pwError && <p className="text-xs text-bad m-0">{pwError}</p>}
-            <button type="submit" disabled={changing} className="btn-primary w-full text-[13px]! disabled:opacity-60">
-              {changing ? "Actualizando…" : "Actualizar contraseña"}
-            </button>
-          </form>
+          <CambioPasswordForm onChanged={() => toast("Contraseña actualizada correctamente.", "success")} />
         </div>
 
         {/* Sesiones y acceso */}
