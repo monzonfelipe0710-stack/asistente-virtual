@@ -586,21 +586,6 @@ export default function LoginRegisterPage() {
                     </div>
                   </div>
 
-                  {/* Aviso de cuenta de ciudadano: sólo en registro. */}
-                  <Collapse open={!isLogin}>
-                    <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </span>
-                      <p className="text-xs leading-relaxed text-emerald-700 dark:text-emerald-300 m-0">
-                        <strong className="font-semibold">Acceso inmediato.</strong> Validamos
-                        tus datos contra el padrón y tu cuenta queda habilitada al instante.
-                      </p>
-                    </div>
-                  </Collapse>
-
                   {/* Recordarme & recuperación: sólo en login. */}
                   <Collapse open={isLogin}>
                     <div className="flex items-center justify-between text-xs pt-1">
