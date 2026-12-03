@@ -5,7 +5,9 @@ import {
   subir,
   eliminar,
   obtenerUrlDescarga,
+  obtenerUrlDescargaAutenticada,
 } from "../../services/documentos";
+import { abrirDocumento } from "../../lib/descargaDocumento";
 import { apiErrorMessage } from "../../lib/api";
 import { useToast } from "../common/Toast";
 import Modal from "../common/Modal";
@@ -93,10 +95,12 @@ export default function Documentos() {
 
   async function descargar(doc) {
     try {
-      const url = obtenerUrlDescarga(doc.id);
-      if (url) window.open(url, "_blank", "noopener");
+      await abrirDocumento(
+        { tramiteId: tramite?.id, documento: doc, publicado: Boolean(tramite?.publicado) },
+        { urlPublica: obtenerUrlDescarga, urlAutenticada: obtenerUrlDescargaAutenticada }
+      );
     } catch (err) {
-      addToast(apiErrorMessage(err), "error");
+      addToast(err?.isAxiosError ? apiErrorMessage(err) : err.message, "error");
     }
   }
 

@@ -28,6 +28,15 @@ export function obtenerUrlDescarga(docId) {
   return api.getUri({ url: `/api/documentos/${docId}/descargar` });
 }
 
+/**
+ * GET /api/tramites/:id/documentos/:docId/descargar — con JWT; también borradores (SU o ADM del
+ * sector, si no 404). Devuelve { url, externa }: la URL firmada de R2 (5 min) o el enlace externo.
+ */
+export async function obtenerUrlDescargaAutenticada(tramiteId, docId) {
+  const { data } = await api.get(`/api/tramites/${tramiteId}/documentos/${docId}/descargar`);
+  return data?.url ?? null;
+}
+
 /** DELETE /api/tramites/:id/documentos/:docId — ADMINISTRADOR y dueño. 204. */
 export async function eliminar(tramiteId, docId) {
   await api.delete(`/api/tramites/${tramiteId}/documentos/${docId}`);
