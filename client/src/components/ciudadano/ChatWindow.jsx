@@ -13,6 +13,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useSessionStore } from "../../store/session";
 import { listarPublicados } from "../../services/tramites";
 import { apiErrorMessage } from "../../lib/api";
+import { construirHistorial, tipoDeRespuesta } from "../../lib/historialChat";
 import { useToast } from "../common/Toast";
 import {
   rememberMessage,
@@ -622,7 +623,7 @@ export default function ChatWindow({ initialQuery = null }) {
   function presentBotMessage(
     finalText,
     finalActions,
-    { error = false, consultaId = null, canRate = false, calificacion = null, calificarToken = null } = {}
+    { error = false, consultaId = null, canRate = false, calificacion = null, calificarToken = null, tipo = null } = {}
   ) {
     setIsTyping(false);
     clearInterval(typingTimerRef.current);
@@ -632,6 +633,7 @@ export default function ChatWindow({ initialQuery = null }) {
       canRate,
       calificacion,
       calificarToken,
+      ...(tipo ? { tipo } : {}),
     });
 
     // La invitación se habilita después de que termine el tipeo de la respuesta.
@@ -706,33 +708,8 @@ export default function ChatWindow({ initialQuery = null }) {
     let error = false;
 
     try {
-      // Enviamos el contexto reciente del hilo activo. El último mensaje se
-      // agrega explícitamente porque addMessage actualiza el estado de forma asíncrona.
-      const conversation = messages
-        .filter((message) =>
-          (message?.type === "user" || message?.type === "bot") &&
-          !message?.localWizardPrompt
-        )
-        .map((message) => ({
-          id: message.id,
-          rol: message.type === "user" ? "usuario" : "asistente",
-          texto: String(message.text || "").trim(),
-        }))
-        .filter((message) => message.text)
-        .filter((message) => message.id !== userMessageId);
-
-      if (userMessageId) {
-        conversation.push({
-          id: userMessageId,
-          rol: "usuario",
-          texto: userText.slice(0, MAX_PREGUNTA),
-        });
-      } else if (!conversation.length || conversation[conversation.length - 1].rol !== "usuario") {
-        conversation.push({ rol: "usuario", texto: userText.slice(0, MAX_PREGUNTA) });
-      }
-
-      // El contrato del backend admite hasta 20 mensajes por solicitud.
-      const mensajes = conversation.slice(-20).map(({ rol, texto }) => ({ rol, texto }));
+      // addMessage actualiza el estado de forma asíncrona: la pregunta actual se agrega aparte.
+      const mensajes = construirHistorial(messages, { textoActual: userText, idActual: userMessageId });
       const data = await preguntar(
         userText.slice(0, MAX_PREGUNTA),
         image,
@@ -856,12 +833,14 @@ export default function ChatWindow({ initialQuery = null }) {
     }
     setHistoryVersion((v) => v + 1);
 
+    const tipo = error ? null : tipoDeRespuesta(consultationData);
     const responseMetadata = {
       error,
       consultaId: consultationData?.consultaId,
       canRate: Boolean(consultationData?.consultaId),
       calificarToken: consultationData?.calificarToken ?? null,
       calificacion: null,
+      tipo,
     };
     if (activeThreadIdRef.current !== responseThreadId) {
       requestInFlightRef.current = false;
@@ -877,6 +856,7 @@ export default function ChatWindow({ initialQuery = null }) {
         canRate: Boolean(consultationData?.consultaId && token),
         calificarToken: consultationData?.calificarToken ?? null,
         calificacion: null,
+        ...(tipo ? { tipo } : {}),
       };
       setSavedThreads((previous) => {
         const target = previous.find((thread) => thread.id === responseThreadId);
@@ -1298,6 +1278,7 @@ export default function ChatWindow({ initialQuery = null }) {
           calificacion: query.calificacion,
           motivoCalificacion: query.motivoCalificacion ?? null,
           canRate: true,
+          tipo: "respuesta",
         });
       }
       openConversation(conversation);
