@@ -24,15 +24,15 @@ import {
 import { vibrarAlConfirmar, vibrarAlElegir } from "@/servicios/haptica";
 
 const TAMANOS = Object.keys(ESCALAS) as TamanoDeTexto[];
-const TAMANO_DE_LA_A = [16, 19, 23, 28];
+const TAMANO_DE_LA_A = [15, 18, 21, 25];
 
 const INTERRUPTORES: {
   clave: "altoContraste" | "letraLegible" | "reducirAnimaciones" | "vibracion";
   titulo: string;
   pista: string;
 }[] = [
-  { clave: "altoContraste", titulo: "Alto contraste", pista: "Negro y blanco puros, bordes marcados." },
-  { clave: "letraLegible", titulo: "Letra más legible", pista: "Tipografía más abierta y espaciada." },
+  { clave: "altoContraste", titulo: "Alto contraste", pista: "Colores más fuertes y bordes marcados." },
+  { clave: "letraLegible", titulo: "Letra más legible", pista: "Tipografía clara y más espaciada." },
   { clave: "reducirAnimaciones", titulo: "Reducir animaciones", pista: "Sin movimiento ni escritura letra a letra." },
   { clave: "vibracion", titulo: "Vibración", pista: "Una vibración corta al mantener apretado y al confirmar." },
 ];
@@ -67,6 +67,7 @@ function Interruptor({
       }}
       accessibilityRole="switch"
       accessibilityLabel={titulo}
+      accessibilityHint={pista}
       accessibilityState={{ checked: valor }}
       style={[styles.interruptor, { backgroundColor: C.surface, borderColor: C.border }]}
     >
@@ -79,8 +80,65 @@ function Interruptor({
   );
 }
 
-export function VentanaAccesibilidad({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SelectorDeTamano() {
   const C = useColors();
+  const ajustes = useAjustes();
+
+  return (
+    <View style={styles.tamanos}>
+      <Text style={[Type.overline, styles.tamanosTitulo, { color: C.ink2 }]}>TAMAÑO DEL TEXTO</Text>
+      <View
+        style={[styles.tamanosFila, { backgroundColor: C.surface, borderColor: C.border }]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Tamaño del texto"
+      >
+        {TAMANOS.map((tamano, indice) => {
+          const activo = tamano === ajustes.tamanoDeTexto;
+          let colorDelFondo = "transparent";
+          let colorDeLaLetra = C.ink2;
+          let colorDelBorde = "transparent";
+          if (activo) {
+            colorDelFondo = C.activeBg;
+            colorDeLaLetra = C.activeInk;
+            if (ajustes.altoContraste) {
+              colorDelBorde = C.activeInk;
+            }
+          }
+          return (
+            <Pressable
+              key={tamano}
+              onPress={() => {
+                cambiarAjustes({ tamanoDeTexto: tamano });
+                vibrarAlElegir();
+              }}
+              accessibilityRole="radio"
+              accessibilityLabel={`Tamaño del texto: ${tamano}`}
+              accessibilityState={{ checked: activo }}
+              aria-checked={activo}
+              style={[styles.tamano, { backgroundColor: colorDelFondo, borderColor: colorDelBorde }]}
+            >
+              <Text
+                style={{
+                  fontSize: TAMANO_DE_LA_A[indice],
+                  lineHeight: TAMANO_DE_LA_A[indice] + 4,
+                  fontWeight: Weight.bold,
+                  color: colorDeLaLetra,
+                }}
+              >
+                A
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[Type.meta, { color: C.ink2 }]} accessibilityLiveRegion="polite">
+        {`Actual: ${ajustes.tamanoDeTexto}`}
+      </Text>
+    </View>
+  );
+}
+
+export function VentanaAccesibilidad({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ajustes = useAjustes();
   const oscuro = useColorScheme() === "dark";
   const sinCambios = !oscuro && sonLosAjustesPorDefecto(ajustes);
@@ -89,6 +147,7 @@ export function VentanaAccesibilidad({ open, onClose }: { open: boolean; onClose
     <Modal
       open={open}
       title="Accesibilidad"
+      icono="access"
       onClose={onClose}
       footer={
         <Btn
@@ -104,52 +163,22 @@ export function VentanaAccesibilidad({ open, onClose }: { open: boolean; onClose
         />
       }
     >
-      <View style={styles.tamanos}>
-        <Text style={[Type.bodyStrong, { color: C.ink }]}>Tamaño del texto</Text>
-        <View style={styles.tamanosFila} accessibilityRole="radiogroup" accessibilityLabel="Tamaño del texto">
-          {TAMANOS.map((tamano, indice) => {
-            const activo = tamano === ajustes.tamanoDeTexto;
-            return (
-              <Pressable
-                key={tamano}
-                onPress={() => {
-                  cambiarAjustes({ tamanoDeTexto: tamano });
-                  vibrarAlElegir();
-                }}
-                accessibilityRole="radio"
-                accessibilityLabel={`Tamaño del texto: ${tamano}`}
-                accessibilityState={{ checked: activo }}
-                aria-checked={activo}
-                style={[
-                  styles.tamano,
-                  activo
-                    ? { backgroundColor: C.accent, borderColor: C.accent, borderWidth: 2 }
-                    : { backgroundColor: C.surface, borderColor: C.borderStrong },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: TAMANO_DE_LA_A[indice],
-                    lineHeight: TAMANO_DE_LA_A[indice] + 4,
-                    fontWeight: Weight.bold,
-                    color: activo ? C.onAccent : C.ink,
-                  }}
-                >
-                  A
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <Interruptor
+        titulo="Modo oscuro"
+        pista="Cambiar entre el tema claro y el oscuro."
+        valor={oscuro}
+        onPress={() => {
+          if (oscuro) {
+            setColorScheme("light");
+          } else {
+            setColorScheme("dark");
+          }
+        }}
+      />
+
+      <SelectorDeTamano />
 
       <View style={styles.interruptores}>
-        <Interruptor
-          titulo="Modo oscuro"
-          pista="Gris suave, cómodo con poca luz."
-          valor={oscuro}
-          onPress={() => setColorScheme(oscuro ? "light" : "dark")}
-        />
         {INTERRUPTORES.map(({ clave, titulo, pista }) => (
           <Interruptor
             key={clave}
@@ -168,17 +197,23 @@ const styles = StyleSheet.create({
   tamanos: {
     gap: Spacing[2],
   },
+  tamanosTitulo: {
+    letterSpacing: 0.8,
+  },
   tamanosFila: {
     flexDirection: "row",
-    gap: Spacing[2],
+    gap: Spacing[1],
+    padding: Spacing[1],
+    borderRadius: Radius["2xl"],
+    borderWidth: 1,
   },
   tamano: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.button,
-    borderWidth: 1,
+    borderWidth: 2,
   },
   interruptores: {
     gap: Spacing[3],

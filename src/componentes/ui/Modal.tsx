@@ -9,7 +9,7 @@ import {
 import { Text } from "./Text";
 
 import { BottomSheet, useAlDesplazarEnLaHoja, useArrastreDeLaHoja } from "./BottomSheet";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { ScrollConTeclado } from "./Screen";
 import { Spacing, Type, useColors } from "@/tema/theme";
 
@@ -20,6 +20,7 @@ export function Modal({
   children,
   footer,
   lineasDelTitulo,
+  icono,
 }: {
   open: boolean;
   title: string;
@@ -28,10 +29,17 @@ export function Modal({
   footer?: ReactNode;
   // Para títulos que pueden ser muy largos: los corta con "…" después de estas líneas.
   lineasDelTitulo?: number;
+  icono?: IconName;
 }) {
   return (
     <BottomSheet open={open} onClose={onClose}>
-      <Contenido title={title} onClose={onClose} footer={footer} lineasDelTitulo={lineasDelTitulo}>
+      <Contenido
+        title={title}
+        onClose={onClose}
+        footer={footer}
+        lineasDelTitulo={lineasDelTitulo}
+        icono={icono}
+      >
         {children}
       </Contenido>
     </BottomSheet>
@@ -44,12 +52,14 @@ function Contenido({
   children,
   footer,
   lineasDelTitulo,
+  icono,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   lineasDelTitulo?: number;
+  icono?: IconName;
 }) {
   const C = useColors();
   const actions = Children.toArray(footer);
@@ -62,6 +72,11 @@ function Contenido({
       style={styles.flexShrink}
     >
       <View style={styles.titulo} {...arrastre}>
+        {icono !== undefined && (
+          <View style={[styles.icono, { backgroundColor: C.activeBg }]}>
+            <Icon name={icono} size={20} color={C.activeInk} />
+          </View>
+        )}
         <Text
           style={[Type.sheetTitle, styles.tituloTexto, { color: C.ink }]}
           accessibilityRole="header"
@@ -112,6 +127,14 @@ const styles = StyleSheet.create({
   },
   tituloTexto: {
     flex: 1,
+  },
+  icono: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing[3],
   },
   cerrar: {
     width: 48,

@@ -1,4 +1,4 @@
-import { Redirect, useRouter } from "expo-router";
+import { Redirect, useRouter, type Href } from "expo-router";
 import { Drawer } from "expo-router/drawer";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -23,17 +23,18 @@ import type { Permission } from "@/constantes/permisos";
 
 const PANTALLAS: {
   pantalla: string;
+  ruta: Href;
   titulo: string;
   icono: ItemDeMenu["icono"];
   grupo: string;
   permiso: Permission;
 }[] = [
-  { pantalla: "index", titulo: "Resumen", icono: "home", grupo: "Principal", permiso: "dashboard" },
-  { pantalla: "solicitudes", titulo: "Solicitudes", icono: "checkCircle", grupo: "Principal", permiso: "solicitudes" },
-  { pantalla: "tramites", titulo: "Trámites", icono: "files", grupo: "Principal", permiso: "tramites" },
-  { pantalla: "usuarios", titulo: "Usuarios", icono: "users", grupo: "Gestión", permiso: "usuarios" },
-  { pantalla: "calificaciones", titulo: "Calificaciones", icono: "checkDouble", grupo: "Sistema", permiso: "calificaciones" },
-  { pantalla: "reportes", titulo: "Reportes", icono: "chart", grupo: "Sistema", permiso: "reportes" },
+  { pantalla: "index", ruta: "/admin", titulo: "Resumen", icono: "home", grupo: "Principal", permiso: "dashboard" },
+  { pantalla: "solicitudes", ruta: "/admin/solicitudes", titulo: "Solicitudes", icono: "checkCircle", grupo: "Principal", permiso: "solicitudes" },
+  { pantalla: "tramites", ruta: "/admin/tramites", titulo: "Trámites", icono: "files", grupo: "Principal", permiso: "tramites" },
+  { pantalla: "usuarios", ruta: "/admin/usuarios", titulo: "Usuarios", icono: "users", grupo: "Gestión", permiso: "usuarios" },
+  { pantalla: "calificaciones", ruta: "/admin/calificaciones", titulo: "Calificaciones", icono: "checkDouble", grupo: "Sistema", permiso: "calificaciones" },
+  { pantalla: "reportes", ruta: "/admin/reportes", titulo: "Reportes", icono: "chart", grupo: "Sistema", permiso: "reportes" },
 ];
 
 type PantallaDelPanel = (typeof PANTALLAS)[number];
@@ -124,6 +125,11 @@ export default function LayoutAdmin() {
 
   const secciones = armarSecciones(permitidas);
 
+  let rutaDeInicio: Href = "/admin";
+  if (permitidas.length > 0) {
+    rutaDeInicio = permitidas[0].ruta;
+  }
+
   return (
     <>
       <Drawer
@@ -156,7 +162,7 @@ export default function LayoutAdmin() {
         }}
       >
         {PANTALLAS.map((p) => (
-          <Drawer.Protected key={p.pantalla} guard={can(p.permiso)}>
+          <Drawer.Protected key={p.pantalla} guard={can(p.permiso)} redirectTo={rutaDeInicio}>
             <Drawer.Screen name={p.pantalla} options={{ title: `ChatAP · ${p.titulo}` }} />
           </Drawer.Protected>
         ))}

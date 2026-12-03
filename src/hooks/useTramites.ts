@@ -38,7 +38,12 @@ export function useTramites() {
     Promise.all([pedidoTramites, pedidoSectores])
       .then(([listaTramites, listaSectores]) => {
         if (!activo) return;
-        setTramites(listaTramites);
+        let visibles = listaTramites;
+        if (!esSuperusuario) {
+          const idsDeMisSectores = listaSectores.map((sector) => sector.id);
+          visibles = listaTramites.filter((tramite) => idsDeMisSectores.includes(tramite.sectorId));
+        }
+        setTramites(visibles);
         setSectores(listaSectores);
         setError("");
       })

@@ -17,7 +17,6 @@ export const PERMISSIONS: Record<AuthRole, Permission[]> = {
     "reportes",
   ],
   Empleado: [
-    "dashboard",
     "tramites",
     "calificaciones",
   ],
