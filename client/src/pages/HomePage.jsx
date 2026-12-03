@@ -301,7 +301,7 @@ export default function HomePage() {
 
             {/* Subtítulo comercial y directo */}
             <p className="hero-anim-sub mt-6 text-base sm:text-lg lg:text-xl text-muted max-w-2xl mx-auto leading-relaxed m-0 font-normal">
-              Encontrá orientación sobre trámites, requisitos y documentación de la Subsecretaría de Recursos Humanos de Formosa, en una conversación clara y accesible.
+              Consultá requisitos, costos y documentación de tus trámites, en una conversación simple.
             </p>
 
             {/* Acción principal del banner */}
