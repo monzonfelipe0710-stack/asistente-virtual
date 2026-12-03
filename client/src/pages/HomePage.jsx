@@ -349,7 +349,7 @@ export default function HomePage() {
           <div className="hero-anim-footer hero-cinematic__footer relative z-10 w-full bg-transparent">
             <div className="ed-max flex flex-col items-center gap-2">
               <p className="text-[10px] uppercase tracking-[0.22em] text-muted/70 font-semibold m-0 select-none">
-                Un proyecto del Gobierno de la Provincia de Formosa
+                Un proyecto de la Subsecretaría de Recursos Humanos y el Instituto Politécnico Formosa
               </p>
               <LogoLoop
                 logos={institutionalLogos}
@@ -360,7 +360,7 @@ export default function HomePage() {
                 fadeOut
                 pauseOnHover
                 scaleOnHover
-                ariaLabel="Todos Unidos, Gobierno de Formosa y ChatAP"
+                ariaLabel="Todos Unidos, Gobierno de Formosa, Instituto Politécnico Formosa y ChatAP"
               />
             </div>
           </div>

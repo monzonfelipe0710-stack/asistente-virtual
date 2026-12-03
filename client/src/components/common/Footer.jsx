@@ -168,7 +168,7 @@ export default function Footer() {
       <div className="border-t border-line w-full bg-paper/95">
         <div className="ed-max section-bleed py-4 sm:py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="m-0 text-xs text-muted font-neue-text text-center sm:text-left">
-            &copy; {new Date().getFullYear()} ChatAP · Desarrollado en articulación conjunta por la Subsecretaría de Recursos Humanos y el Instituto Politécnico Formosa · Gobierno de Formosa.
+            &copy; {new Date().getFullYear()} ChatAP · Desarrollado en articulación conjunta por la Subsecretaría de Recursos Humanos y el Instituto Politécnico Formosa.
           </p>
           <div className="flex items-center gap-5 text-xs text-muted font-neue-text">
             <Link to="/terminos" className="hover:text-ink transition-colors no-underline">

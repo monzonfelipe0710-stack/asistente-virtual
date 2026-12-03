@@ -222,7 +222,7 @@ export default function LoginRegisterPage() {
             <div className="aspect-[21/10] w-full overflow-hidden relative">
               <img
                 src="/assets/auth-landscape.jpg"
-                alt="Paisaje montañoso en niebla - Gobierno de Formosa"
+                alt="Paisaje montañoso en niebla"
                 className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
@@ -231,7 +231,7 @@ export default function LoginRegisterPage() {
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   Subsecretaría de Recursos Humanos
                 </span>
-                <span className="text-[11px] text-white/80">Gobierno de Formosa</span>
+                <span className="text-[11px] text-white/80">Instituto Politécnico Formosa</span>
               </div>
             </div>
           </div>
