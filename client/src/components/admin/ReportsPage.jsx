@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as metricasService from "../../services/metricas";
 import { useTramites } from "../../hooks/useTramites";
 import { useToast } from "../common/Toast";
@@ -30,6 +30,8 @@ export default function ReportsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Solo la respuesta del último pedido actualiza la pantalla.
+  const ultimoPedido = useRef(0);
 
   const nombresTramites = useMemo(() => {
     const mapa = new Map();
@@ -44,6 +46,7 @@ export default function ReportsPage() {
 
   const cargar = useCallback(async () => {
     const parametros = normalize();
+    const pedido = ++ultimoPedido.current;
     try {
       const [resumen, sinRespuesta, porTramite, calificaciones] = await Promise.all([
         metricasService.resumen(parametros),
@@ -51,12 +54,13 @@ export default function ReportsPage() {
         metricasService.porTramite(parametros),
         metricasService.calificaciones(parametros),
       ]);
+      if (pedido !== ultimoPedido.current) return;
       setData({ resumen, sinRespuesta, porTramite, calificaciones });
       setError("");
     } catch (err) {
-      setError(apiErrorMessage(err));
+      if (pedido === ultimoPedido.current) setError(apiErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (pedido === ultimoPedido.current) setLoading(false);
     }
   }, [normalize]);
 

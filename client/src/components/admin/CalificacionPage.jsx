@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listarCalificaciones } from "../../services/consultas";
 import { useTramites } from "../../hooks/useTramites";
 import { useToast } from "../common/Toast";
@@ -35,6 +35,8 @@ export default function CalificacionPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Solo la respuesta del último pedido actualiza la pantalla.
+  const ultimoPedido = useRef(0);
 
   const nombresTramites = useMemo(() => {
     const mapa = new Map();
@@ -43,6 +45,7 @@ export default function CalificacionPage() {
   }, [tramites]);
 
   const cargar = useCallback(async () => {
+    const pedido = ++ultimoPedido.current;
     setLoading(true);
     try {
       const parametros = {
@@ -55,12 +58,13 @@ export default function CalificacionPage() {
         listarCalificaciones(parametros),
         isSuperUser ? Promise.resolve(null) : metricasService.calificaciones(parametros),
       ]);
+      if (pedido !== ultimoPedido.current) return;
       setData({ ...respuesta, metricasEmpleado });
       setError("");
     } catch (err) {
-      setError(apiErrorMessage(err));
+      if (pedido === ultimoPedido.current) setError(apiErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (pedido === ultimoPedido.current) setLoading(false);
     }
   }, [filtros, isSuperUser, page]);
 
