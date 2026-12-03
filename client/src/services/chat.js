@@ -1,17 +1,7 @@
 import { api } from "../lib/api";
 
-/** POST /api/chat — público. Admite pregunta simple o historial conversacional. */
-export async function preguntar(pregunta, imagen = null, mensajes = null) {
-  if (imagen) {
-    const formData = new FormData();
-    formData.append("pregunta", pregunta);
-    formData.append("imagen", imagen);
-    const { data } = await api.post("/api/chat", formData, {
-      skipAuthHandler: true,
-    });
-    return data;
-  }
-
+/** POST /api/chat — público, solo JSON. Admite pregunta simple o historial conversacional. */
+export async function preguntar(pregunta, mensajes = null) {
   const payload = Array.isArray(mensajes) && mensajes.length
     ? { mensajes }
     : { pregunta };

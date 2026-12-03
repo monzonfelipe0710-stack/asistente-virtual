@@ -110,8 +110,6 @@ function claveHistorial(query) {
 }
 
 const MAX_PREGUNTA = 500;
-const MAX_IMAGEN_BYTES = 8 * 1024 * 1024;
-const TIPOS_IMAGEN = ["image/jpeg", "image/png", "image/webp"];
 
 export default function ChatWindow({ initialQuery = null }) {
   const {
@@ -138,9 +136,6 @@ export default function ChatWindow({ initialQuery = null }) {
   const [tramitesPublicadosError, setTramitesPublicadosError] = useState("");
   const [tramitesOffset, setTramitesOffset] = useState(0);
   const [tramitesPage, setTramitesPage] = useState(0);
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState("");
-  const [imageError, setImageError] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [phase, setPhase] = useState("welcome");
   const [listening, setListening] = useState(false);
@@ -150,8 +145,6 @@ export default function ChatWindow({ initialQuery = null }) {
   const [announce, setAnnounce] = useState("");
   const messagesRef = useRef(null);
   const scrollFrameRef = useRef(0);
-  const imageInputRef = useRef(null);
-  const imageReadRef = useRef(0);
   const nearBottomRef = useRef(true);
   const recognitionRef = useRef(null);
   const transcriptRef = useRef("");
@@ -695,7 +688,7 @@ export default function ChatWindow({ initialQuery = null }) {
     }, charDelay);
   }
 
-  async function respondTo(userText, image = null, userMessageId = null, immediateConsultaId = null) {
+  async function respondTo(userText, userMessageId = null, immediateConsultaId = null) {
     if (requestInFlightRef.current) return;
     requestInFlightRef.current = true;
     const responseThreadId = activeThreadIdRef.current;
@@ -710,11 +703,7 @@ export default function ChatWindow({ initialQuery = null }) {
     try {
       // addMessage actualiza el estado de forma asíncrona: la pregunta actual se agrega aparte.
       const mensajes = construirHistorial(messages, { textoActual: userText, idActual: userMessageId });
-      const data = await preguntar(
-        userText.slice(0, MAX_PREGUNTA),
-        image,
-        image ? null : mensajes
-      );
+      const data = await preguntar(userText.slice(0, MAX_PREGUNTA), mensajes);
       consultationData = data;
       finalText =
         String(data?.respuesta || "").trim() ||
@@ -761,10 +750,6 @@ export default function ChatWindow({ initialQuery = null }) {
       if (status === 429) {
         finalText =
           "Estás consultando muy seguido. Esperá unos segundos y volvé a intentar.";
-      } else if (status === 413) {
-        finalText = "La imagen es demasiado grande. Elegí una imagen de hasta 8 MB.";
-      } else if (status === 415) {
-        finalText = "El formato de imagen no es compatible. Usá JPEG, PNG o WebP.";
       } else if (status === 400) {
         finalText =
           "No pude procesar la consulta. Revisá el texto e intentá de nuevo.";
@@ -880,7 +865,7 @@ export default function ChatWindow({ initialQuery = null }) {
     presentBotMessage(finalText, finalActions, responseMetadata);
   }
 
-  function sendText(text, image = null, preview = "") {
+  function sendText(text) {
     const t = (text ?? "").trim();
     // Devuelve false cuando no se puede enviar: el llamador conserva el texto
     // del usuario para que no se pierda la consulta.
@@ -904,11 +889,7 @@ export default function ChatWindow({ initialQuery = null }) {
     }
 
     beginChat();
-    const userMessageId = addMessage("user", t, image ? {
-      type: "image",
-      dataUrl: preview,
-      fileName: image.name,
-    } : undefined);
+    const userMessageId = addMessage("user", t);
 
     // Registro INMEDIATO en el historial apenas el usuario envía la consulta
     const effectiveId = userId || "ciudadano_anonimo";
@@ -926,15 +907,14 @@ export default function ChatWindow({ initialQuery = null }) {
     });
     setHistoryVersion((v) => v + 1);
 
-    if (wizardRef.current && !image) {
+    if (wizardRef.current) {
       wizardRef.current.lastMessageId = userMessageId;
       runWizardStep(t);
       return true;
     }
-    if (image) wizardRef.current = null;
     // Pasamos el texto del usuario para que el controller detecte contexto
     controllerRef.current?.onEvent("userMessageSent", { text: t });
-    respondTo(t, image, userMessageId, immediateConsultaId);
+    respondTo(t, userMessageId, immediateConsultaId);
     return true;
   }
 
@@ -1007,88 +987,11 @@ export default function ChatWindow({ initialQuery = null }) {
   function handleSend(e) {
     e?.preventDefault();
     const t = input.trim();
-    if (!t || (imageFile && !imagePreview)) return;
+    if (!t) return;
 
     // Enviamos primero y solo limpiamos si el mensaje fue aceptado.
     // Si el asistente está respondiendo o hablando, conservamos lo escrito.
-    const file = imageFile;
-    const preview = imagePreview;
-    const accepted = sendText(t, file, preview);
-    if (!accepted) return;
-
-    setInput("");
-    imageReadRef.current += 1;
-    setImageFile(null);
-    setImagePreview("");
-    setImageError("");
-    imageReadRef.current += 1;
-    if (imageInputRef.current) imageInputRef.current.value = "";
-  }
-
-  function handleImageSelect(e) {
-    const file = e.target.files?.[0];
-    const readId = ++imageReadRef.current;
-    setImageFile(null);
-    setImagePreview("");
-    setImageError("");
-    if (!file) return;
-    if (!TIPOS_IMAGEN.includes(file.type)) {
-      setImageError("Elegí una imagen JPEG, PNG o WebP.");
-      e.target.value = "";
-      return;
-    }
-    if (file.size > MAX_IMAGEN_BYTES) {
-      setImageError("La imagen no puede superar los 8 MB.");
-      e.target.value = "";
-      return;
-    }
-
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (readId !== imageReadRef.current) return;
-      if (typeof reader.result === "string") {
-        const source = new Image();
-        source.onload = () => {
-          if (readId !== imageReadRef.current) return;
-          const scale = Math.min(1, 960 / Math.max(source.width, source.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(source.width * scale));
-          canvas.height = Math.max(1, Math.round(source.height * scale));
-          const context = canvas.getContext("2d");
-          if (!context) {
-            setImagePreview(reader.result);
-            return;
-          }
-          context.fillStyle = "#fff";
-          context.fillRect(0, 0, canvas.width, canvas.height);
-          context.drawImage(source, 0, 0, canvas.width, canvas.height);
-          setImagePreview(canvas.toDataURL("image/jpeg", 0.78));
-        };
-        source.onerror = () => {
-          if (readId !== imageReadRef.current) return;
-          setImageError("No se pudo procesar la imagen. Intentá elegirla otra vez.");
-          setImageFile(null);
-          if (imageInputRef.current) imageInputRef.current.value = "";
-        };
-        source.src = reader.result;
-      }
-    };
-    reader.onerror = () => {
-      if (readId !== imageReadRef.current) return;
-      setImageError("No se pudo leer la imagen. Intentá elegirla otra vez.");
-      setImageFile(null);
-      if (imageInputRef.current) imageInputRef.current.value = "";
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function removeSelectedImage() {
-    imageReadRef.current += 1;
-    setImageFile(null);
-    setImagePreview("");
-    setImageError("");
-    if (imageInputRef.current) imageInputRef.current.value = "";
+    if (sendText(t)) setInput("");
   }
 
   function handleInputChange(e) {
@@ -1168,7 +1071,7 @@ export default function ChatWindow({ initialQuery = null }) {
     const flow = wizards[w.id];
     // La asistencia guiada arma la consulta y la envía al backend.
     const pregunta = [flow.title, ...Object.values(w.data).filter(Boolean)].join(". ");
-    respondTo(pregunta, null, w.lastMessageId);
+    respondTo(pregunta, w.lastMessageId);
   }
 
   function resetConversation() {
@@ -1183,10 +1086,6 @@ export default function ChatWindow({ initialQuery = null }) {
     controllerRef.current?.reset();
     setReaction("idle");
     setInput("");
-    setImageFile(null);
-    setImagePreview("");
-    setImageError("");
-    if (imageInputRef.current) imageInputRef.current.value = "";
     setPhase("welcome");
     if (messagesRef.current) messagesRef.current.scrollTop = 0;
     startedRef.current = false;
@@ -1766,32 +1665,6 @@ export default function ChatWindow({ initialQuery = null }) {
           </div>
         )}
 
-        {imageFile && imagePreview && (
-          <div className="mx-auto mb-2 flex max-w-2xl items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2">
-            <img
-              src={imagePreview}
-              alt={`Vista previa de ${imageFile.name}`}
-              className="h-12 w-12 shrink-0 rounded-lg object-cover"
-            />
-            <span className="min-w-0 flex-1 truncate text-sm text-ink">{imageFile.name}</span>
-            <button
-              type="button"
-              onClick={removeSelectedImage}
-              aria-label={`Quitar imagen ${imageFile.name}`}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-mist hover:text-ink"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-          </div>
-        )}
-        {imageError && (
-          <p id="chat-image-error" role="alert" className="mx-auto mb-2 max-w-2xl text-sm text-bad">
-            {imageError}
-          </p>
-        )}
-
         <form id="chat-input-form" onSubmit={handleSend} className="chatap-floating-bar mx-auto max-w-2xl">
           {/* Input de consulta */}
           <input
@@ -1804,29 +1677,6 @@ export default function ChatWindow({ initialQuery = null }) {
             aria-label="Consulta para ChatAP"
             required
           />
-
-          <input
-            ref={imageInputRef}
-            id="chat-image-upload"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleImageSelect}
-            aria-label="Seleccionar una imagen JPEG, PNG o WebP"
-            aria-describedby={imageError ? "chat-image-error" : undefined}
-            aria-invalid={!!imageError}
-            className="sr-only"
-          />
-          <label
-            id="chat-image-button"
-            htmlFor="chat-image-upload"
-            title="Adjuntar una imagen"
-            aria-label="Adjuntar una imagen"
-            className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-xl p-2 text-muted transition-colors hover:bg-mist hover:text-ink"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12l4-4a3 3 0 114 4l-5 5a5 5 0 01-7-7l5-5" />
-            </svg>
-          </label>
 
           {/* Dictado por voz */}
           {speechSupported && (
@@ -1852,14 +1702,14 @@ export default function ChatWindow({ initialQuery = null }) {
           {/* Botón Enviar */}
           <button
             type="submit"
-            disabled={!input.trim() || (!!imageFile && !imagePreview) || isTyping || !!speakingId}
+            disabled={!input.trim() || isTyping || !!speakingId}
             className={`ml-1 min-w-11 min-h-11 p-2 rounded-xl flex items-center justify-center transition-all ${
               input.trim()
                 ? "bg-brand text-white hover:bg-brand-deep cursor-pointer shadow-xs"
                 : "bg-transparent text-muted/30 cursor-not-allowed hover:bg-transparent hover:text-muted/30"
             }`}
             aria-label="Enviar consulta"
-            aria-disabled={!input.trim() || (!!imageFile && !imagePreview) || isTyping || !!speakingId}
+            aria-disabled={!input.trim() || isTyping || !!speakingId}
           >
             <svg className="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="m5 12l7-7l7 7m-7 7V5" />
