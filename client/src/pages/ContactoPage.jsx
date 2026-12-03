@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import Footer from "../components/common/Footer";
-import { useAuth } from "../context/AuthContext";
 import "./ContactoPage.css";
 
 const FAQS = [
@@ -83,65 +82,7 @@ function SupportIcon({ name }) {
 }
 
 export default function ContactoPage() {
-  const { user, isAuthenticated } = useAuth();
-  const supportName = user?.fullName || user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(" ");
-  const supportEmail = user?.email || "";
   const [openFaq, setOpenFaq] = useState(null);
-  const [reportFile, setReportFile] = useState(null);
-  const [reportFileError, setReportFileError] = useState("");
-  const [isDraggingReportFile, setIsDraggingReportFile] = useState(false);
-  const [reportPreviewUrl, setReportPreviewUrl] = useState("");
-
-  useEffect(() => {
-    if (!reportFile) {
-      // Diferimos el reset para no encadenar renders sincrónicos en el efecto.
-      const frame = requestAnimationFrame(() => setReportPreviewUrl(""));
-      return () => cancelAnimationFrame(frame);
-    }
-
-    const previewUrl = URL.createObjectURL(reportFile);
-    const frame = requestAnimationFrame(() => setReportPreviewUrl(previewUrl));
-
-    return () => {
-      cancelAnimationFrame(frame);
-      URL.revokeObjectURL(previewUrl);
-    };
-  }, [reportFile]);
-
-  function validateReportFile(file) {
-    setReportFileError("");
-    if (!file) {
-      setReportFile(null);
-      return;
-    }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setReportFile(null);
-      setReportFileError("Elegí una imagen JPG, PNG o WEBP.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setReportFile(null);
-      setReportFileError("La imagen no puede superar los 5 MB.");
-      return;
-    }
-    setReportFile(file);
-  }
-
-  function handleReportFile(event) {
-    validateReportFile(event.target.files?.[0] || null);
-    if (event.target.files?.[0] && !["image/jpeg", "image/png", "image/webp"].includes(event.target.files[0].type)) {
-      event.target.value = "";
-    } else if (event.target.files?.[0]?.size > 5 * 1024 * 1024) {
-      event.target.value = "";
-    }
-  }
-
-  function handleReportFileDrop(event) {
-    event.preventDefault();
-    setIsDraggingReportFile(false);
-    validateReportFile(event.dataTransfer.files?.[0] || null);
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink selection:bg-brand-deep/10 selection:text-brand-deep">
       <Navbar />
@@ -209,104 +150,6 @@ export default function ContactoPage() {
                 </article>
               ))}
             </div>
-          </div>
-        </section>
-
-        <section className="support-report-section section-bleed" id="reportar">
-          <div className="ed-max support-report-layout">
-            <div className="support-report-intro">
-              <span className="support-section-heading__eyebrow">¿Algo no funcionó?</span>
-              <h2>Contanos qué pasó.</h2>
-              <p>
-                Si encontraste un error o tuviste un inconveniente al usar ChatAP,
-                podés preparar un reporte para que el equipo pueda revisarlo.
-              </p>
-              <div className="support-report-note">
-                <span className="support-report-note__icon" aria-hidden="true">i</span>
-                <p>
-                  No incluyas contraseñas, códigos de seguridad ni información
-                  sensible. La captura es opcional y debería mostrar únicamente
-                  el inconveniente.
-                </p>
-              </div>
-            </div>
-
-            <form className="support-report-form" onSubmit={(event) => event.preventDefault()}>
-              <div className="support-report-form__heading">
-                <div>
-                  <span className="support-report-form__eyebrow">Formulario de reporte</span>
-                  <h3>Describí el inconveniente</h3>
-                </div>
-                <span className="support-report-form__required">* Campos obligatorios</span>
-              </div>
-
-              <div className="support-report-fields">
-                <label className="support-report-field">
-                  <span>Nombre y apellido <b>*</b></span>
-                  <input type="text" name="nombre" autoComplete="name" placeholder="Cómo podemos llamarte" defaultValue={isAuthenticated ? supportName : ""} readOnly={Boolean(isAuthenticated && supportName)} required />
-                </label>
-                <label className="support-report-field">
-                  <span>Correo electrónico <b>*</b></span>
-                  <input type="email" name="email" autoComplete="email" placeholder="nombre@correo.com" defaultValue={isAuthenticated ? supportEmail : ""} readOnly={Boolean(isAuthenticated && supportEmail)} required />
-                </label>
-                <label className="support-report-field">
-                  <span>Teléfono <small>(opcional)</small></span>
-                  <input type="tel" name="telefono" autoComplete="tel" placeholder="Tu número de contacto" />
-                </label>
-                <label className="support-report-field">
-                  <span>Motivo del reporte <b>*</b></span>
-                  <select name="categoria" defaultValue="" required>
-                    <option value="" disabled>Seleccioná una categoría</option>
-                    <option value="chat">Problema con ChatAP</option>
-                    <option value="cuenta">Acceso o cuenta</option>
-                    <option value="tramites">Información de trámites</option>
-                    <option value="documentos">Documentos o archivos</option>
-                    <option value="otro">Otro inconveniente</option>
-                  </select>
-                </label>
-                <label className="support-report-field support-report-field--full">
-                  <span>¿Qué ocurrió? <b>*</b></span>
-                  <textarea name="descripcion" rows="5" minLength="15" maxLength="1500" placeholder="Describí qué estabas intentando hacer, qué sucedió y si apareció algún mensaje de error." required />
-                  <small>Incluí todos los detalles que puedan ayudar a comprender el problema (hasta 1.500 caracteres).</small>
-                </label>
-                <div className="support-report-field support-report-field--full">
-                  <span>Captura de pantalla <small>(opcional)</small></span>
-                  <label className={`support-report-upload ${isDraggingReportFile ? "support-report-upload--dragging" : ""}`} htmlFor="support-report-file" onDragOver={(event) => { event.preventDefault(); setIsDraggingReportFile(true); }} onDragLeave={() => setIsDraggingReportFile(false)} onDrop={handleReportFileDrop}>
-                    <span className="support-report-upload__icon" aria-hidden="true">↑</span>
-                    <span>
-                      <strong>{reportFile ? reportFile.name : isDraggingReportFile ? "Soltá la imagen acá" : "Adjuntar una imagen"}</strong>
-                      <small>{reportFile ? `${(reportFile.size / 1024 / 1024).toFixed(2)} MB · Archivo seleccionado` : "Arrastrá y soltá una imagen o elegila desde tu dispositivo · JPG, PNG o WEBP · Máximo 5 MB"}</small>
-                    </span>
-                    <span className="support-report-upload__action">{reportFile ? "Cambiar" : "Elegir archivo"}</span>
-                    <input id="support-report-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleReportFile} />
-                  </label>
-                  {reportFileError && <p className="support-report-error" role="alert">{reportFileError}</p>}
-                  {reportFile && reportPreviewUrl && (
-                    <div className="support-report-preview">
-                      <div className="support-report-preview__heading">
-                        <span>Vista previa de la imagen</span>
-                        <a href={reportPreviewUrl} target="_blank" rel="noreferrer">Ver en tamaño completo ↗</a>
-                      </div>
-                      <a className="support-report-preview__image-link" href={reportPreviewUrl} target="_blank" rel="noreferrer" aria-label="Abrir imagen seleccionada en tamaño completo">
-                        <img src={reportPreviewUrl} alt={`Vista previa del archivo seleccionado: ${reportFile.name}`} />
-                      </a>
-                      <button className="support-report-remove" type="button" onClick={() => { setReportFile(null); setReportFileError(""); const input = document.getElementById("support-report-file"); if (input) input.value = ""; }}>
-                        Quitar imagen
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="support-report-submit">
-                <p role="status">
-                  El envío de reportes estará disponible cuando se habilite la recepción segura en el sistema.
-                </p>
-                <button type="submit" disabled title="Pendiente de conexión con el servicio de reportes">
-                  Envío pendiente de habilitación
-                </button>
-              </div>
-            </form>
           </div>
         </section>
 

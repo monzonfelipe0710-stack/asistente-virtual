@@ -340,6 +340,7 @@ En `dev-nata`, después de integrar `dev-felipe` (03-12-2026), el front no llega
 | `DELETE /api/usuarios/me` | "Eliminar mi cuenta" en `client/src/components/profile/ProfileLayout.jsx` y "Zona de peligro" en `client/src/components/profile/sections/Seguridad.jsx` | Se quitaron los dos puntos de entrada, `deleteAccount` de `AuthContext` y `eliminarMiCuenta()` de `usuarios.js` |
 | `GET /api/chat/checklist/:tramiteId` | Botón "Descargar checklist · <trámite>" bajo cada respuesta del chat con trámites, y en las respuestas restauradas del historial (`ChatWindow.jsx`, `ChecklistButton` de `MessageBubble.jsx`) | Se quitaron el botón, `handleChecklist` y `obtenerChecklist()` de `services/chat.js`. No hay equivalente público: `/api/tramites/publicados` trae solo `id` y `nombre` |
 | `GET /api/consultas/resumen` | Bloque "Tu actividad de consultas" del Perfil → Resumen del ciudadano (`client/src/components/profile/sections/Resumen.jsx`), que lo pedía al abrir | Se quitaron el bloque y `resumenConsultas()` de `services/consultas.js` |
+| Sin ruta (envío de reportes de problemas) | Formulario "Contanos qué pasó" de `/contacto` y `/soporte` (`client/src/pages/ContactoPage.jsx`): nombre, correo, teléfono, motivo, descripción y captura opcional. No mandaba nada: el botón estaba deshabilitado ("Envío pendiente de habilitación") | Se quitaron el formulario, el adjunto de la captura y su estado. Quedan las opciones de ayuda (chat e ingreso) y las preguntas frecuentes |
 
 ---
 
