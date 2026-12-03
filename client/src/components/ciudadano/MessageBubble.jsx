@@ -2,6 +2,7 @@ import ChatBotAvatar from "../ChatBotAvatar";
 import { memo, useEffect, useRef, useState } from "react";
 import { calificarConsulta } from "../../services/consultas";
 import { apiErrorMessage } from "../../lib/api";
+import { partirTextoEnLinea } from "../../lib/textoChat";
 
 function DownloadButton({ action }) {
   function downloadTemplate() {
@@ -74,14 +75,12 @@ function WizardStart({ action, onFollowUp }) {
 }
 
 function renderInline(text, keyPrefix = "inline") {
-  const parts = String(text).split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/g);
-  return parts.map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={keyPrefix + index} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
-    if (/^https?:\/\//i.test(part)) {
-      const cleanUrl = part.replace(/[.,;!?]+$/, "");
-      return <a key={keyPrefix + index} href={cleanUrl} target="_blank" rel="noreferrer" className="font-medium text-brand-deep underline decoration-brand/40 underline-offset-2 break-words hover:decoration-brand">{cleanUrl}</a>;
+  return partirTextoEnLinea(text).map((parte, index) => {
+    if (parte.tipo === "negrita") return <strong key={keyPrefix + index} className="font-semibold text-ink">{parte.texto}</strong>;
+    if (parte.tipo === "enlace") {
+      return <a key={keyPrefix + index} href={parte.url} target="_blank" rel="noreferrer" className="font-medium text-brand-deep underline decoration-brand/40 underline-offset-2 break-words hover:decoration-brand">{parte.texto}</a>;
     }
-    return part;
+    return parte.texto;
   });
 }
 
