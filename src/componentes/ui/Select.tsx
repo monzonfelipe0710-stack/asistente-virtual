@@ -1,30 +1,63 @@
 import { useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { BottomSheet, ListaDeLaHoja } from "./BottomSheet";
 import { Icon } from "./Icon";
+import { SearchInput } from "./SearchInput";
 import { Text } from "./Text";
-import { Radius, Size, Spacing, Weight, useColors } from "@/tema/theme";
+import { Radius, Size, Spacing, Type, Weight, useColors } from "@/tema/theme";
 import { vibrarAlElegir } from "@/servicios/haptica";
+
+function normalizar(texto: string) {
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+function filtrarOpciones<T extends string>(options: readonly T[], busqueda: string) {
+  const textoBuscado = normalizar(busqueda);
+  if (textoBuscado === "") {
+    return options;
+  }
+  const encontradas: T[] = [];
+  for (const option of options) {
+    if (normalizar(option).includes(textoBuscado)) {
+      encontradas.push(option);
+    }
+  }
+  return encontradas;
+}
 
 export function Select<T extends string>({
   value,
   options,
   onChange,
   placeholder = "Seleccionar…",
+  buscable = false,
+  placeholderDeBusqueda = "Buscar…",
+  textoSinResultados = "No hay opciones con ese nombre.",
 }: {
   value: T | "";
   options: readonly T[];
   onChange: (value: T) => void;
   placeholder?: string;
+  buscable?: boolean;
+  placeholderDeBusqueda?: string;
+  textoSinResultados?: string;
 }) {
   const C = useColors();
   const [open, setOpen] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+
+  const visibles = filtrarOpciones(options, busqueda);
+
+  function cerrar() {
+    setOpen(false);
+    setBusqueda("");
+  }
 
   function choose(option: T) {
     onChange(option);
     vibrarAlElegir();
-    setOpen(false);
+    cerrar();
   }
 
   return (
@@ -44,34 +77,58 @@ export function Select<T extends string>({
         <Icon name="chevronDown" size={22} color={C.ink} />
       </Pressable>
 
-      <BottomSheet open={open} onClose={() => setOpen(false)}>
-        <ListaDeLaHoja style={styles.list} showsVerticalScrollIndicator={false}>
-          {options.map((option) => {
-            const selected = option === value;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => choose(option)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={({ pressed }) => [
-                  styles.option,
-                  { borderBottomColor: C.border, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    { color: C.ink, fontWeight: selected ? Weight.bold : Weight.normal },
+      <BottomSheet open={open} onClose={cerrar}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.contenido}
+        >
+          {buscable && (
+            <View style={styles.busqueda}>
+              <SearchInput
+                value={busqueda}
+                onChangeText={setBusqueda}
+                placeholder={placeholderDeBusqueda}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={placeholderDeBusqueda}
+              />
+            </View>
+          )}
+          <ListaDeLaHoja
+            style={styles.list}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {visibles.length === 0 && (
+              <Text style={[Type.meta, styles.sinResultados, { color: C.ink2 }]}>{textoSinResultados}</Text>
+            )}
+            {visibles.map((option) => {
+              const selected = option === value;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => choose(option)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    { borderBottomColor: C.border, opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  {option}
-                </Text>
-                {selected && <Icon name="check" size={22} color={C.accent} />}
-              </Pressable>
-            );
-          })}
-        </ListaDeLaHoja>
+                  <Text
+                    style={[
+                      styles.optionText,
+                      { color: C.ink, fontWeight: selected ? Weight.bold : Weight.normal },
+                    ]}
+                  >
+                    {option}
+                  </Text>
+                  {selected && <Icon name="check" size={22} color={C.accent} />}
+                </Pressable>
+              );
+            })}
+          </ListaDeLaHoja>
+        </KeyboardAvoidingView>
       </BottomSheet>
     </>
   );
@@ -92,8 +149,17 @@ const styles = StyleSheet.create({
     fontSize: 17,
     flexShrink: 1,
   },
+  contenido: {
+    flexShrink: 1,
+  },
+  busqueda: {
+    marginBottom: Spacing[3],
+  },
   list: {
     maxHeight: 420,
+  },
+  sinResultados: {
+    paddingVertical: Spacing[4],
   },
   option: {
     flexDirection: "row",

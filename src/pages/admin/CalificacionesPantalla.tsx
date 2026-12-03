@@ -25,7 +25,7 @@ import {
 } from "@/servicios/backend";
 import { formatDate } from "@/utilidades/date";
 
-const TODOS_LOS_TRAMITES = "Todos los trámites";
+const TODOS_LOS_TRAMITES = "Todos";
 const OPCIONES_DE_CALIFICACION = ["Todas", "Útil", "No útil"] as const;
 const POR_PAGINA = 20;
 const FORMATO_DE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -425,6 +425,10 @@ export default function Calificaciones() {
     tramitesDelFiltro = tramites.filter((elemento) => idsDeSusSectores.includes(elemento.sectorId));
   }
   const opcionesDeTramite = [TODOS_LOS_TRAMITES, ...tramitesDelFiltro.map((elemento) => elemento.nombre)];
+  let textoSinTramites = "No hay trámites con ese nombre.";
+  if (!esSuper) {
+    textoSinTramites = "No hay trámites de tus sectores con ese nombre.";
+  }
 
   let anchoDeColumna: AnchoEnPorcentaje = "100%";
   if (ancho) anchoDeColumna = "22%";
@@ -493,7 +497,14 @@ export default function Calificaciones() {
                   {avisoDeTramites}
                 </Text>
               ) : (
-                <Select value={tramite} options={opcionesDeTramite} onChange={setTramite} />
+                <Select
+                  value={tramite}
+                  options={opcionesDeTramite}
+                  onChange={setTramite}
+                  buscable
+                  placeholderDeBusqueda="Buscar trámite por nombre"
+                  textoSinResultados={textoSinTramites}
+                />
               )}
             </Field>
           </View>
