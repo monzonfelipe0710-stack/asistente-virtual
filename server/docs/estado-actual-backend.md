@@ -328,6 +328,17 @@ Esto sale de comparar lo que manda `client/src/services/auth.js` y `usuarios.js`
 | Email | El front lo pasa a minúsculas en el alta y el login | El backend lo guarda como llega. Un email con mayúsculas guardado desde otro cliente no matchea en el login, y la unicidad distingue mayúsculas |
 | Endpoints | `GET /api/usuarios/pendientes`, `PATCH /api/usuarios/:id/aprobar`, `PATCH /:id/rechazar`, `PATCH /api/usuarios/me/perfil`, `DELETE /api/usuarios/me` | No existen → 404 |
 
+### 5.3 Funciones del front sin backend (ocultadas)
+
+En `dev-nata`, después de integrar `dev-felipe` (03-12-2026), el front no llega a rutas que no existen. No se implementaron en el backend.
+
+| Ruta | Dónde estaba en el front | Qué se hizo |
+|---|---|---|
+| `GET /api/usuarios/pendientes` | `pendientes()` en `client/src/services/usuarios.js`, sin llamadores | Se borró. El equivalente que existe es `GET /api/usuarios?estado=PENDIENTE` (`listar`), que ya usa `EmployeeApprovals.jsx` |
+| `PATCH /api/usuarios/:id/aprobar` y `/:id/rechazar` | Botones de `client/src/components/admin/EmployeeApprovals.jsx` | La pantalla ya no se importa en ninguna ruta ni menú: queda sin acceso y sin borrar, con sus funciones en `usuarios.js` |
+| `PATCH /api/usuarios/me/perfil` | `client/src/components/profile/EditProfileModal.jsx` (vía `updateProfile` de `AuthContext`) | El modal ya no se abre desde ningún lado (`ProfileHeader.jsx` no tiene el botón): queda sin acceso y sin borrar |
+| `DELETE /api/usuarios/me` | "Eliminar mi cuenta" en `client/src/components/profile/ProfileLayout.jsx` y "Zona de peligro" en `client/src/components/profile/sections/Seguridad.jsx` | Se quitaron los dos puntos de entrada, `deleteAccount` de `AuthContext` y `eliminarMiCuenta()` de `usuarios.js` |
+
 ---
 
 ## 6. Diseño
