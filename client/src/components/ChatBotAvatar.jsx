@@ -299,6 +299,7 @@ export default function ChatBotAvatar({
     // Mantener una cadencia fluida sin renderizar a 60 fps cada avatar.
     // El movimiento del puntero se procesa aparte y también está limitado.
     const frameInterval = 1000 / 45;
+    let errorAvisado = false;
 
     const tick = (ms) => {
       raf = 0;
@@ -319,7 +320,11 @@ export default function ChatBotAvatar({
       try {
         paint(engine.sample(clock));
       } catch (error) {
-        console.error("[ChatBotAvatar] Error al dibujar el avatar; se reintentará en el próximo frame.", error);
+        // Se avisa una sola vez para no llenar la consola en cada cuadro.
+        if (!errorAvisado) {
+          errorAvisado = true;
+          console.error("[ChatBotAvatar] Error al dibujar el avatar; se reintentará en el próximo frame.", error);
+        }
       } finally {
         raf = requestAnimationFrame(tick);
       }
