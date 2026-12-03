@@ -8,7 +8,7 @@
 //   CIUDADANO     -> "Ciudadano"
 //
 // Se incluyen también las variantes con inicial mayúscula que usan los datos
-// de ejemplo (mockUsers, employeeRequests) para no duplicar el mapeo.
+// de ejemplo (employeeRequests) para no duplicar el mapeo.
 const ROLE_LABELS = {
   SUPERUSUARIO: "Administrador",
   ADMINISTRADOR: "Empleado",

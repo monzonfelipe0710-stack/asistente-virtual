@@ -51,16 +51,6 @@ export function hashPassword(password) {
   }
 }
 
-export function makeSession(user) {
-  const session = {
-    token: "sess_" + uid().replace(/-/g, "") + "_" + Date.now().toString(36),
-    userId: user.id,
-    issuedAt: new Date().toISOString(),
-  };
-  writeJSON(SESSION_KEY, session);
-  return session;
-}
-
 // --- Cuentas de ciudadano (demo, sólo navegador) -------------------------
 // El backend no expone registro público de ciudadanos, así que estas cuentas
 // viven en localStorage y se validan localmente. No usan JWT.
@@ -89,37 +79,6 @@ export function findLocalCitizen(identifier) {
   const target = String(identifier || "").trim();
   if (!target) return null;
   return loadUsers().find((u) => matchesCitizen(u, target)) || null;
-}
-
-/** Crea una cuenta de ciudadano local. Devuelve el usuario guardado. */
-export async function registerLocalCitizen({ dni, nombre = "", apellido = "", genero = "", email, password }) {
-  const cleanEmail = (email || "").trim().toLowerCase();
-  const cleanDni = normalizeDni(dni);
-  const users = loadUsers();
-  if (users.some((u) => u.rol === CIUDADANO && (u.email || "").toLowerCase() === cleanEmail)) {
-    throw new Error("Ya existe una cuenta con esa dirección de correo electrónico.");
-  }
-  if (cleanDni && users.some((u) => u.rol === CIUDADANO && normalizeDni(u.dni) === cleanDni)) {
-    throw new Error("Ya existe una cuenta con ese DNI.");
-  }
-  const cleanNombre = (nombre || "").trim();
-  const cleanApellido = (apellido || "").trim();
-  const fullName = cleanNombre && cleanApellido ? `${cleanNombre} ${cleanApellido}` : cleanNombre;
-  const user = {
-    id: uid(),
-    dni: cleanDni,
-    nombre: fullName,
-    firstName: cleanNombre,
-    lastName: cleanApellido,
-    apellido: cleanApellido,
-    genero: (genero || "").trim(),
-    email: cleanEmail,
-    passwordHash: await hashPassword(password),
-    rol: CIUDADANO,
-    createdAt: new Date().toISOString(),
-  };
-  saveUsers([...users, user]);
-  return user;
 }
 
 /** Valida credenciales de una cuenta de ciudadano local por email o DNI. */
