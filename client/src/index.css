@@ -2511,18 +2511,11 @@ select {
   }
 
   .nav-brand-mark {
-    display: grid;
-    place-items: center;
+    display: block;
     width: 1.65rem;
     height: 1.65rem;
-    border-radius: 0.55rem;
-    background: linear-gradient(135deg, #2F6BFF 0%, #1C44B6 100%);
-    color: #ffffff;
-    font-family: var(--font-neue);
-    font-size: 0.65rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    box-shadow: 0 2px 8px rgba(47, 107, 255, 0.35);
+    object-fit: contain;
+    user-select: none;
   }
 
   .nav-brand-name {

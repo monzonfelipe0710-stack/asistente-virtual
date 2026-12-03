@@ -143,16 +143,12 @@ export default function AdminSidebar({ open, onToggle }) {
             aria-label="Expandir barra lateral"
             title="Expandir barra lateral"
           >
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-sm select-none">
-              AP
-            </div>
+            <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain select-none" />
           </button>
         ) : (
           <>
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-sm select-none">
-                AP
-              </div>
+              <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain select-none" />
               <div className="flex flex-col min-w-0 leading-tight">
                 <span className="text-sm font-bold text-white tracking-tight truncate">ChatAP</span>
                 <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-widest mt-0.5">Admin</span>

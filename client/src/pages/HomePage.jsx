@@ -183,7 +183,7 @@ function getInstitutionalLogos(isDark) {
       title: "ChatAP",
       node: (
         <span className="institutional-mark institutional-mark--chatap" aria-hidden="true">
-          <span className="institutional-mark__monogram">AP</span>
+          <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="institutional-mark__logo" />
           <span>ChatAP<span className="text-brand">.</span></span>
         </span>
       ),

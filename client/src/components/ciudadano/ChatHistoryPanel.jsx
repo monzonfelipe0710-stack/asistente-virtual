@@ -27,9 +27,7 @@ export default function ChatHistoryPanel({
       <div className="shrink-0 border-b border-line/70 p-4">
         <div className="mb-5 flex min-w-0 items-center justify-between gap-2">
           <Link to="/" className="chat-sidebar-brand flex min-w-0 items-center gap-3 rounded-xl px-1 py-1 no-underline">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-deep text-xs font-black tracking-tight text-white shadow-sm">
-              AP
-            </span>
+            <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain" />
             <span className="text-base font-bold tracking-tight text-ink">
               ChatAP<span className="text-brand">.</span>
             </span>

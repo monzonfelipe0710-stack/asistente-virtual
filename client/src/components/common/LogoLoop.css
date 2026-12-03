@@ -138,7 +138,6 @@
 .hero-logo-loop .logoloop { --logoloop-gap: clamp(4.5rem, 8vw, 7rem); }
 .hero-logo-loop .logoloop__item { height: auto; min-width: auto; }
 .hero-logo-loop .institutional-mark { color: var(--color-ink); }
-.hero-logo-loop .institutional-mark__monogram { background: var(--color-brand); color: #ffffff; }
 .hero-logo-loop .institutional-mark__star { color: var(--color-brand-deep); }
 .hero-logo-loop .institutional-mark__seal { border-color: var(--color-line); color: var(--color-brand-deep); }
 
@@ -199,17 +198,14 @@
   max-height: 44px;
 }
 
-.institutional-mark__monogram {
-  display: grid;
+/* Logo de ChatAP: más específico que .logoloop__node img para fijar su tamaño. */
+.institutional-mark .institutional-mark__logo {
+  display: block;
   width: 1.85rem;
   height: 1.85rem;
-  place-items: center;
-  border-radius: 0.45rem;
-  background: var(--color-brand);
-  color: #ffffff;
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: -0.05em;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
 }
 
 .institutional-mark--unidos { font-style: italic; }

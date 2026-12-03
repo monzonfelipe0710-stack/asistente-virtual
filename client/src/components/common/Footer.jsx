@@ -43,9 +43,7 @@ export default function Footer() {
           <div className="lg:col-span-5 flex flex-col justify-between gap-8">
             <div>
               <Link to="/" className="inline-flex items-center gap-2.5 text-ink no-underline group" aria-label="Inicio ChatAP">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white font-extrabold text-xs shadow-xs font-neue">
-                  AP
-                </span>
+                <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain" />
                 <span className="flex flex-col leading-none">
                   <span className="text-base font-extrabold tracking-tight text-ink uppercase font-neue">
                     ChatAP<span className="text-brand">.</span>

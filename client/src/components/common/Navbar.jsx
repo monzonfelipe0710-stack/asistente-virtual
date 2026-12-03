@@ -442,7 +442,7 @@ export default function Navbar() {
         <div className={`nav-pill${scrolled ? " nav-pill--scrolled" : ""}`}>
           <div className="nav-pill-side nav-pill-side--start">
             <Link to="/" aria-label="ChatAP inicio" className="nav-brand no-underline">
-              <span className="nav-brand-mark" aria-hidden="true">AP</span>
+              <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="nav-brand-mark" />
               <span className="nav-brand-name">
                 ChatAP<span className="nav-brand-dot">.</span>
               </span>
