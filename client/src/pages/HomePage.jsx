@@ -170,8 +170,8 @@ function getInstitutionalLogos(isDark) {
           <img
             src={isDark ? logoInstitutoDark : logoInstituto}
             alt="Instituto Politécnico Formosa"
-            width={800}
-            height={318}
+            width={1028}
+            height={400}
             className="institutional-mark__image institutional-mark__image--institute"
             draggable={false}
           />
