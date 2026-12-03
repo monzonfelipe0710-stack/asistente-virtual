@@ -2,6 +2,7 @@
 //   { theme: "light" | "dark" | "system" }
 
 import { readJSON, writeJSON } from "./auth";
+import { applyDarkClass } from "./accessibility";
 
 const PREFIX = "chatap.preferences.";
 
@@ -38,7 +39,6 @@ export function deletePreferences(userId) {
 export function applyTheme(theme) {
   try {
     if (typeof document === "undefined") return;
-    const root = document.documentElement;
     let dark = true;
     if (theme === "dark") dark = true;
     else if (theme === "light") dark = false;
@@ -55,8 +55,8 @@ export function applyTheme(theme) {
             : true;
       }
     }
-    root.classList.toggle("dark", dark);
     localStorage.setItem("theme", dark ? "dark" : "light");
+    applyDarkClass(dark);
   } catch {
     /* noop */
   }
@@ -68,12 +68,12 @@ export function watchSystemTheme(enabled) {
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
   if (!mq.addEventListener) return () => {};
   const handler = (e) => {
-    document.documentElement.classList.toggle("dark", e.matches);
     try {
       localStorage.setItem("theme", e.matches ? "dark" : "light");
     } catch {
       /* noop */
     }
+    applyDarkClass(e.matches);
   };
   if (enabled) mq.addEventListener("change", handler);
   return () => {

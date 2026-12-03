@@ -3584,6 +3584,12 @@ html[data-a11y-contrast="high"] :focus-visible {
   outline-offset: 2px;
 }
 
+/* La foto del hero y sus velos translúcidos bajan el contraste del texto
+   que va encima: en alto contraste el hero queda sobre fondo blanco liso. */
+html[data-a11y-contrast="high"] .hero-cinematic-bg {
+  display: none;
+}
+
 html[data-a11y-readable="true"] body,
 html[data-a11y-readable="true"] body * {
   font-family: "Verdana", "Tahoma", "Segoe UI", system-ui, sans-serif !important;

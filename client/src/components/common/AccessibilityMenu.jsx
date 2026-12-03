@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { readA11y, saveA11y } from "../../lib/accessibility";
+import { applyDarkClass, readA11y, saveA11y } from "../../lib/accessibility";
 import useTheme from "../../hooks/useTheme";
 import { forceOpenTutorial } from "../../lib/onboarding";
 
@@ -19,7 +19,7 @@ const A11Y_ICON = (
   </svg>
 );
 
-function Switch({ checked, label, hint, onToggle }) {
+function Switch({ checked, label, hint, onToggle, disabled = false }) {
   const hintId = useId();
   return (
     <button
@@ -29,7 +29,8 @@ function Switch({ checked, label, hint, onToggle }) {
       aria-label={label}
       aria-describedby={hintId}
       onClick={onToggle}
-      className="w-full flex items-center justify-between gap-3 rounded-xl border border-line bg-mist/40 px-3.5 py-3 text-left hover:bg-mist transition-colors cursor-pointer"
+      disabled={disabled}
+      className="w-full flex items-center justify-between gap-3 rounded-xl border border-line bg-mist/40 px-3.5 py-3 text-left hover:bg-mist transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-mist/40"
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-ink">{label}</span>
@@ -116,12 +117,12 @@ export default function AccessibilityMenu() {
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
     try {
       localStorage.setItem("theme", nextTheme);
     } catch {
       // The selected theme still applies for this page when storage is unavailable.
     }
+    applyDarkClass(nextTheme === "dark");
   }
 
   const activeCount =
@@ -160,8 +161,13 @@ export default function AccessibilityMenu() {
           <Switch
             checked={theme === "dark"}
             label="Modo oscuro"
-            hint="Cambiar entre el tema claro y el oscuro."
+            hint={
+              prefs.contrast
+                ? "No disponible con alto contraste activado."
+                : "Cambiar entre el tema claro y el oscuro."
+            }
             onToggle={toggleTheme}
+            disabled={prefs.contrast}
           />
 
           <p className="accessibility-text-heading text-xs font-semibold uppercase tracking-wider mb-2">

@@ -36,19 +36,21 @@
           }
 
           var t = localStorage.getItem("theme");
-
-          if (t !== "light") {
-            document.documentElement.classList.add("dark");
-          } else {
-            document.documentElement.classList.remove("dark");
-          }
+          var r = document.documentElement;
 
           // Preferencias de accesibilidad: se aplican antes del primer pintado.
           var raw = localStorage.getItem("chatap_a11y");
+          var a = raw ? JSON.parse(raw) : null;
 
-          if (raw) {
-            var a = JSON.parse(raw);
-            var r = document.documentElement;
+          // El alto contraste usa fondo blanco: mientras está activo no se
+          // aplica el tema oscuro (ver applyDarkClass en lib/accessibility.js).
+          if (t !== "light" && !(a && a.contrast)) {
+            r.classList.add("dark");
+          } else {
+            r.classList.remove("dark");
+          }
+
+          if (a) {
 
             if (a.text && a.text !== "normal") {
               r.setAttribute("data-a11y-text", a.text);

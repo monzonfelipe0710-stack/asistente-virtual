@@ -31,6 +31,30 @@ export function readA11y() {
   }
 }
 
+export function isHighContrast() {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.getAttribute("data-a11y-contrast") === "high";
+}
+
+// Tema elegido por el usuario, guardado en "theme". Sin valor guardado el
+// sitio arranca en oscuro, igual que el script inicial de index.html.
+export function preferredDark() {
+  try {
+    return localStorage.getItem("theme") !== "light";
+  } catch {
+    return true;
+  }
+}
+
+// Pone o quita la clase .dark. El alto contraste usa fondo blanco y texto
+// negro, y las reglas del tema oscuro (colores fijos claros, fondos
+// translúcidos) lo romperían, así que mientras está activo la clase no se
+// aplica; el tema elegido se recupera al desactivarlo.
+export function applyDarkClass(dark = preferredDark()) {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", dark && !isHighContrast());
+}
+
 export function applyA11y(prefs) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -39,6 +63,7 @@ export function applyA11y(prefs) {
   root.setAttribute("data-a11y-contrast", prefs.contrast ? "high" : "normal");
   root.setAttribute("data-a11y-readable", prefs.readable ? "true" : "false");
   root.removeAttribute("data-a11y-sr");
+  applyDarkClass();
 }
 
 export function saveA11y(prefs) {
