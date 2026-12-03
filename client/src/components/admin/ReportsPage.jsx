@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as metricasService from "../../services/metricas";
+import { useTramites } from "../../hooks/useTramites";
+import { useToast } from "../common/Toast";
+import { TableSkeleton } from "./Skeleton";
+import {
+  Badge,
+  BarRow,
+  EmptyState,
+  PageHeader,
+  PanelCard,
+  StatCard,
+} from "./ui";
+import { formatDate } from "../../utils/date";
+import { downloadCsv } from "../../lib/adminCsv";
+import { apiErrorMessage } from "../../lib/api";
+import { useAdmin } from "../../context/AdminContext";
+import { agruparQuejasPorMotivo } from "../../utils/metricas";
+
+function truncar(texto, max = 140) {
+  const valor = String(texto || "");
+  return valor.length > max ? `${valor.slice(0, max)}…` : valor;
+}
+
+export default function ReportsPage() {
+  const addToast = useToast();
+  const { isSuperUser } = useAdmin();
+  const { tramites } = useTramites();
+  const [filtros, setFiltros] = useState({ desde: "", hasta: "", tramiteId: "" });
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const nombresTramites = useMemo(() => {
+    const mapa = new Map();
+    for (const tramite of tramites) mapa.set(tramite.id, tramite.nombre);
+    return mapa;
+  }, [tramites]);
+
+  const normalize = useCallback(
+    () => ({ ...filtros, tramiteId: filtros.tramiteId || undefined }),
+    [filtros]
+  );
+
+  const cargar = useCallback(async () => {
+    const parametros = normalize();
+    try {
+      const [resumen, sinRespuesta, porTramite, calificaciones] = await Promise.all([
+        metricasService.resumen(parametros),
+        metricasService.sinRespuesta(parametros),
+        metricasService.porTramite(parametros),
+        metricasService.calificaciones(parametros),
+      ]);
+      setData({ resumen, sinRespuesta, porTramite, calificaciones });
+      setError("");
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [normalize]);
+
+  useEffect(() => {
+    Promise.resolve().then(cargar);
+  }, [cargar]);
+
+  function cambiarFiltro(clave, valor) {
+    setLoading(true);
+    setFiltros((prev) => ({ ...prev, [clave]: valor }));
+  }
+
+  function limpiar() {
+    setLoading(true);
+    setFiltros({ desde: "", hasta: "", tramiteId: "" });
+  }
+
+  function exportar() {
+    const filas = data?.porTramite || [];
+    downloadCsv(
+      "reporte-consultas.csv",
+      ["Trámite", "Sector", "Consultas", "Satisfacción"],
+      filas.map((fila) => [
+        fila.nombre || nombresTramites.get(fila.tramiteId) || "Sin trámite",
+        fila.sector?.nombre || "",
+        fila.cantidad,
+        fila.satisfaccion ?? "",
+      ])
+    );
+    addToast("Reporte exportado.", "success");
+  }
+
+  const respuestas = data?.resumen?.respuestas || {};
+  const aclaraciones = data?.resumen?.aclaraciones;
+  const porTramite = data?.porTramite || [];
+  const sinRespuesta = Array.isArray(data?.sinRespuesta) ? data.sinRespuesta : [];
+  const quejasPorTramite = data?.calificaciones?.porTramite || [];
+  const motivos = isSuperUser
+    ? data?.calificaciones?.porMotivo || []
+    : agruparQuejasPorMotivo(quejasPorTramite);
+  const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
+  const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
+  const satisfaccion = data?.calificaciones?.satisfaccion;
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Reportes"
+        description="Consultá el volumen de preguntas, las respuestas que faltaron y la satisfacción por trámite."
+      >
+        <button type="button" onClick={exportar} className="btn-primary text-xs" disabled={!porTramite.length}>
+          Exportar CSV
+        </button>
+      </PageHeader>
+
+      <div className="card card-border p-4 mb-6 flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="reportes-desde" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Desde</label>
+          <input id="reportes-desde" type="date" value={filtros.desde} onChange={(e) => cambiarFiltro("desde", e.target.value)} className="input-field text-sm" />
+        </div>
+        <div>
+          <label htmlFor="reportes-hasta" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Hasta</label>
+          <input id="reportes-hasta" type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} className="input-field text-sm" />
+        </div>
+        {isSuperUser && (
+          <div className="min-w-48 flex-1">
+            <label htmlFor="reportes-tramite" className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1 block">Trámite</label>
+            <select id="reportes-tramite" value={filtros.tramiteId} onChange={(e) => cambiarFiltro("tramiteId", e.target.value)} className="input-field text-sm">
+              <option value="">Todos los trámites</option>
+              {tramites.map((tramite) => (
+                <option key={tramite.id} value={tramite.id}>{tramite.nombre}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        <button type="button" onClick={limpiar} className="btn-ghost text-xs">Limpiar</button>
+      </div>
+
+      {loading ? (
+        <TableSkeleton rows={5} />
+      ) : error ? (
+        <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{error}</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <StatCard label="Respuestas" value={respuestas.total || 0} tone="brand" />
+            <StatCard label="Con trámite encontrado" value={respuestas.encontradas || 0} tone="ok" />
+            <StatCard
+              label="Sin respuesta"
+              value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
+              tone="warn"
+              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Aclaraciones"
+              value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
+              tone="muted"
+              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Satisfacción"
+              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
+              tone="info"
+              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+            <PanelCard title="Consultas por trámite" description="Trámites más consultados en el período seleccionado.">
+              {porTramite.length === 0 ? (
+                <p className="text-xs text-muted m-0">No hay consultas con trámite en este período.</p>
+              ) : (
+                <div className="space-y-3">
+                  {porTramite.slice(0, 8).map((fila) => (
+                    <BarRow
+                      key={fila.tramiteId}
+                      label={fila.nombre || "Sin nombre"}
+                      value={fila.cantidad}
+                      max={maxConsultas}
+                    />
+                  ))}
+                </div>
+              )}
+            </PanelCard>
+
+            <PanelCard title="Motivos de calificación negativa" description="Qué explican los ciudadanos cuando una respuesta no les sirvió.">
+              {motivos.length === 0 ? (
+                <p className="text-xs text-muted m-0">No hay motivos registrados.</p>
+              ) : (
+                <div className="space-y-3">
+                  {motivos.slice(0, 6).map((fila) => (
+                    <BarRow key={fila.motivo} label={fila.motivo} value={fila.cantidad} max={maxMotivo} />
+                  ))}
+                </div>
+              )}
+            </PanelCard>
+          </div>
+
+          <PanelCard title="Detalle por trámite" description="Volumen de consultas y porcentaje de respuestas útiles." className="mb-6">
+            {porTramite.length === 0 ? (
+              <EmptyState title="Sin datos" description="No hay trámites con consultas en este período." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[520px]">
+                  <thead>
+                    <tr className="bg-mist/60 text-[10px] font-bold uppercase tracking-widest text-muted">
+                      <th className="px-4 py-3">Trámite</th>
+                      <th className="px-4 py-3">Sector</th>
+                      <th className="px-4 py-3">Consultas</th>
+                      <th className="px-4 py-3">Satisfacción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {porTramite.map((fila) => (
+                      <tr key={fila.tramiteId} className="hover:bg-mist/40 transition-colors">
+                        <td className="px-4 py-3 text-xs font-medium text-ink">{fila.nombre || "Sin nombre"}</td>
+                        <td className="px-4 py-3 text-xs text-muted">{fila.sector?.nombre || "—"}</td>
+                        <td className="px-4 py-3 text-xs text-muted">{fila.cantidad}</td>
+                        <td className="px-4 py-3">
+                          <Badge tone={fila.satisfaccion >= 70 ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}>
+                            {isSuperUser ? (fila.satisfaccion != null ? `${fila.satisfaccion} %` : "Sin datos") : "n/a"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PanelCard>
+
+          <PanelCard title="Consultas sin respuesta" description="Preguntas que el asistente no pudo vincular con un trámite.">
+            {!isSuperUser ? (
+              <p className="text-xs text-muted m-0">Disponible para el superusuario.</p>
+            ) : sinRespuesta.length === 0 ? (
+              <EmptyState title="Todo respondido" description="No hay consultas sin respuesta en este período." />
+            ) : (
+              <ul className="m-0 p-0 list-none divide-y divide-line">
+                {sinRespuesta.slice(0, 20).map((consulta) => (
+                  <li key={consulta.id} className="py-3 flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-xs text-ink m-0">{truncar(consulta.textoConsulta)}</p>
+                      <p className="text-[10px] text-faint m-0 mt-1">
+                        {consulta.tramiteId
+                          ? nombresTramites.get(consulta.tramiteId) || `Trámite #${consulta.tramiteId}`
+                          : "Sin trámite asociado"}
+                      </p>
+                    </div>
+                    <time className="text-[10px] text-muted shrink-0" dateTime={consulta.fecha}>
+                      {formatDate(consulta.fecha)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelCard>
+        </>
+      )}
+    </div>
+  );
+}

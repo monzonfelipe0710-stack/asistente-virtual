@@ -1,131 +1,253 @@
-import { users } from "../../data/mockUsers";
-import { knowledgeBase } from "../../data/mockKnowledge";
-import { sigedRecords } from "../../data/mockSiged";
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { useAdmin } from "../../context/AdminContext";
+import { useMetricas } from "../../hooks/useMetricas";
+import { useTramites } from "../../hooks/useTramites";
+import { useCuentas } from "../../hooks/useCuentas";
+import { agruparQuejasPorMotivo } from "../../utils/metricas";
+import { StatsSkeleton } from "./Skeleton";
+import {
+  Badge,
+  BarRow,
+  EmptyState,
+  PageHeader,
+  PanelCard,
+  StatCard,
+} from "./ui";
 
-export default function Dashboard() {
-  const stats = [
-    {
-      title: "Usuarios Activos",
-      value: users.filter((u) => u.status === "Activo").length,
-      total: users.length,
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-      ),
-      color: "blue",
-    },
-    {
-      title: "Artículos Base",
-      value: knowledgeBase.filter((k) => k.active).length,
-      total: knowledgeBase.length,
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      ),
-      color: "emerald",
-    },
-    {
-      title: "Expedientes SIGED",
-      value: sigedRecords.length,
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      ),
-      color: "indigo",
-    },
-    {
-      title: "Pendientes",
-      value: sigedRecords.filter((r) => r.status === "En proceso" || r.status === "Ingresado").length,
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      color: "amber",
-    },
-  ];
+const COLORES = ["#2F6BFF", "#18bc42", "#efc21e", "#d82f2f", "#6157bd", "#7E8BA7"];
 
-  const colorMap = {
-    blue: "bg-blue-50 text-blue-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    indigo: "bg-indigo-50 text-indigo-700",
-    amber: "bg-amber-50 text-amber-700",
-  };
+function Donut({ datos, total }) {
+  if (!total || datos.length === 0) {
+    return (
+      <div className="grid place-items-center">
+        <div className="w-32 h-32 rounded-full bg-mist grid place-items-center">
+          <div className="w-20 h-20 rounded-full bg-paper" />
+        </div>
+        <p className="text-[11px] text-muted m-0 mt-3">Sin motivos registrados</p>
+      </div>
+    );
+  }
+
+  let acumulado = 0;
+  const segmentos = datos.map((item, index) => {
+    const inicio = acumulado;
+    acumulado += (item.cantidad / total) * 100;
+    return `${COLORES[index % COLORES.length]} ${inicio}% ${acumulado}%`;
+  });
 
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-slate-800 m-0 mb-6">Dashboard</h1>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {stats.map((stat) => (
-          <div key={stat.title} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div className={`p-2 rounded-lg ${colorMap[stat.color]}`}>
-                {stat.icon}
-              </div>
-              {stat.total && (
-                <span className="text-xs text-slate-400">
-                  de {stat.total}
-                </span>
-              )}
-            </div>
-            <p className="text-2xl font-bold text-slate-800 m-0">{stat.value}</p>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">{stat.title}</p>
-          </div>
-        ))}
+    <div className="grid place-items-center">
+      <div
+        className="w-32 h-32 rounded-full grid place-items-center"
+        style={{ background: `conic-gradient(${segmentos.join(", ")})` }}
+        role="img"
+        aria-label="Distribución de motivos de calificaciones negativas"
+      >
+        <div className="w-20 h-20 rounded-full bg-paper grid place-items-center">
+          <span className="text-xl font-bold text-ink leading-none">{total}</span>
+        </div>
       </div>
-
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100">
-          <h2 className="text-sm font-semibold text-slate-800 m-0">
-            Últimos movimientos SIGED
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
-                <th className="px-4 py-3 font-medium">Expediente</th>
-                <th className="px-4 py-3 font-medium">Tipo</th>
-                <th className="px-4 py-3 font-medium">Solicitante</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3 font-medium">Último movimiento</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {sigedRecords.slice(0, 4).map((rec) => (
-                <tr key={rec.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-700">{rec.id}</td>
-                  <td className="px-4 py-3 text-slate-700">{rec.type}</td>
-                  <td className="px-4 py-3 text-slate-700">{rec.applicant}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={rec.status} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{rec.lastMovement}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-3">
+        {datos.map((item, index) => (
+          <span key={item.motivo} className="inline-flex items-center gap-1.5 text-[10px] text-muted">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORES[index % COLORES.length] }} />
+            {item.motivo}
+          </span>
+        ))}
       </div>
     </div>
   );
 }
 
-function StatusBadge({ status }) {
-  const colors = {
-    Ingresado: "bg-blue-50 text-blue-700",
-    "En proceso": "bg-amber-50 text-amber-700",
-    Observado: "bg-red-50 text-red-700",
-    Finalizado: "bg-emerald-50 text-emerald-700",
-  };
+export default function Dashboard() {
+  const { can, isSuperUser } = useAdmin();
+  const { metricas, loading: cargandoMetricas, error: errorMetricas } = useMetricas();
+  const { tramites, loading: cargandoTramites } = useTramites();
+  const { cuentas } = useCuentas(isSuperUser);
+
+  const respuestas = metricas.resumen?.respuestas || {};
+  const aclaraciones = metricas.resumen?.aclaraciones;
+  const satisfaccion = metricas.calificaciones?.satisfaccion;
+  const quejasPorTramite = metricas.calificaciones?.porTramite || [];
+  const motivos = isSuperUser
+    ? metricas.calificaciones?.porMotivo || []
+    : agruparQuejasPorMotivo(quejasPorTramite);
+  const totalMotivos = isSuperUser
+    ? metricas.calificaciones?.noUtiles || 0
+    : quejasPorTramite.reduce((total, tramite) => total + (tramite.noUtiles || 0), 0);
+  const porTramite = metricas.porTramite || [];
+  const rankingQuejas = [...quejasPorTramite].sort((a, b) => b.noUtiles - a.noUtiles);
+  const ranking = useMemo(
+    () =>
+      [...(metricas.calificaciones?.porTramite || [])]
+        .filter((item) => item.satisfaccion != null)
+        .sort((a, b) => b.satisfaccion - a.satisfaccion)
+        .slice(0, 5),
+    [metricas.calificaciones]
+  );
+  const maxQuejas = Math.max(1, ...rankingQuejas.map((item) => item.noUtiles || 0));
+  const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
+
+  const accesos = [
+    can("solicitudes") && {
+      to: "/admin/solicitudes",
+      label: "Revisar solicitudes",
+      desc: "Publicá los trámites propuestos.",
+      count: tramites.filter((item) => !item.publicado).length,
+    },
+    can("tramites") && {
+      to: "/admin/tramites",
+      label: "Gestionar trámites",
+      desc: "Editá requisitos y documentos.",
+      count: tramites.length,
+    },
+    can("calificaciones") && {
+      to: "/admin/calificaciones",
+      label: "Ver calificaciones",
+      desc: "Analizá las respuestas del asistente.",
+      count: metricas.calificaciones?.total || 0,
+    },
+    can("reportes") && {
+      to: "/admin/reportes",
+      label: "Abrir reportes",
+      desc: "Exportá métricas y consultas.",
+      count: null,
+    },
+  ].filter(Boolean);
 
   return (
-    <span className={`inline-block px-2 py-0.5 text-xs rounded-md ${colors[status] || "bg-slate-100 text-slate-600"}`}>
-      {status}
-    </span>
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Resumen"
+        description="Una vista rápida de la actividad del asistente y del trabajo pendiente en el panel."
+      >
+        <Badge tone="bg-brand-deep/10 text-brand-deep">
+          {isSuperUser ? "Superusuario" : "Empleado"}
+        </Badge>
+      </PageHeader>
+
+      {cargandoMetricas || cargandoTramites ? (
+        <StatsSkeleton />
+      ) : errorMetricas ? (
+        <div className="rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad">{errorMetricas}</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <StatCard
+              label={isSuperUser ? "Usuarios registrados" : "Trámites a cargo"}
+              value={isSuperUser ? cuentas.length : tramites.length}
+              tone="brand"
+            />
+            <StatCard label="Respuestas" value={respuestas.total || 0} tone="info" />
+            <StatCard
+              label="Sin respuesta"
+              value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
+              tone="warn"
+              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Aclaraciones"
+              value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
+              tone="muted"
+              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+            />
+            <StatCard
+              label="Satisfacción"
+              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
+              tone="ok"
+              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+            <PanelCard title="Por qué no sirvieron las respuestas" description="Motivos más frecuentes en las calificaciones negativas.">
+              <Donut datos={motivos.slice(0, 6)} total={totalMotivos} />
+            </PanelCard>
+
+            <PanelCard title="Trámites más consultados" description="Volumen de preguntas vinculadas a cada trámite.">
+              {porTramite.length === 0 ? (
+                <EmptyState title="Sin consultas" description="Todavía no hay consultas con trámite." />
+              ) : (
+                <div className="space-y-3.5">
+                  {porTramite.slice(0, 6).map((fila) => (
+                    <BarRow
+                      key={fila.tramiteId}
+                      label={fila.nombre || "Sin nombre"}
+                      value={fila.cantidad}
+                      max={maxConsultas}
+                    />
+                  ))}
+                </div>
+              )}
+            </PanelCard>
+
+            {isSuperUser ? (
+              <PanelCard title="Mejor valorados" description="Trámites con mayor porcentaje de respuestas útiles.">
+                {ranking.length === 0 ? (
+                  <EmptyState title="Sin calificaciones" description="Todavía no hay datos suficientes." />
+                ) : (
+                  <ol className="m-0 p-0 list-none space-y-2.5">
+                    {ranking.map((fila, index) => (
+                      <li key={fila.tramiteId} className="flex items-center gap-3">
+                        <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand/10 text-brand-deep text-xs font-bold shrink-0">
+                          {index + 1}
+                        </span>
+                        <span className="flex-1 min-w-0 text-xs text-ink truncate">
+                          {fila.nombre || "Sin nombre"}
+                        </span>
+                        <Badge tone="bg-ok/10 text-ok">{fila.satisfaccion} %</Badge>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </PanelCard>
+            ) : (
+              <PanelCard title="Quejas por trámite" description="Respuestas no útiles en los trámites de tu sector.">
+                {rankingQuejas.length === 0 ? (
+                  <EmptyState title="Sin quejas" description="No hay quejas en el período consultado." />
+                ) : (
+                  <div className="space-y-3.5">
+                    {rankingQuejas.slice(0, 6).map((fila) => (
+                      <BarRow
+                        key={fila.tramiteId}
+                        label={fila.nombre || "Sin nombre"}
+                        value={fila.noUtiles}
+                        max={maxQuejas}
+                      />
+                    ))}
+                  </div>
+                )}
+              </PanelCard>
+            )}
+          </div>
+
+          <PanelCard title="Accesos rápidos" description="Las herramientas que tu rol puede usar en el panel.">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {accesos.map((acceso) => (
+                <Link
+                  key={acceso.to}
+                  to={acceso.to}
+                  className="group rounded-xl border border-line bg-soft/30 p-4 no-underline transition-colors hover:border-brand hover:bg-brand/5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-ink m-0">{acceso.label}</p>
+                    {acceso.count != null && (
+                      <span className="text-[10px] font-semibold text-brand-deep bg-brand/10 px-2 py-0.5 rounded-full">
+                        {acceso.count}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted m-0 mt-1.5">{acceso.desc}</p>
+                  <span className="inline-block text-[11px] font-semibold text-brand-deep mt-3 group-hover:translate-x-0.5 transition-transform">
+                    Abrir →
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </PanelCard>
+        </>
+      )}
+    </div>
   );
 }
