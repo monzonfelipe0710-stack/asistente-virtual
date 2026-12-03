@@ -38,7 +38,8 @@ const errorPrisma = (code) => Object.assign(new Error(`falla ${code}`), { code, 
 let avisos;
 describe('resolverModeloChat', () => {
   beforeEach(() => {
-    filas = ['gpt-4o-mini', 'gpt-6-luna', 'claude-haiku-5-5', 'gemini-3.1-flash-lite'].map((id) => fila(id));
+    // Un modelo de Anthropic de prueba (ninguno queda en el catálogo) para el caso sin clave.
+    filas = [...['gpt-4o-mini', 'gpt-6-luna', 'gemini-3.1-flash-lite'].map((id) => fila(id)), { ...fila('gpt-6-luna'), id: 'claude-prueba', proveedor: 'anthropic', modeloApi: 'claude-prueba', nombreVisible: 'Claude de prueba' }];
     config = { id: 1, modeloActivoId: 'gpt-4o-mini' };
     fallo = null;
     lecturas = 0;
@@ -78,12 +79,12 @@ describe('resolverModeloChat', () => {
   });
 
   it('un activo sin clave del proveedor no se usa', async () => {
-    filas = filas.map((f) => (f.id === 'claude-haiku-5-5' ? { ...f, habilitado: true } : f));
-    config.modeloActivoId = 'claude-haiku-5-5';
+    filas = filas.map((f) => (f.id === 'claude-prueba' ? { ...f, habilitado: true } : f));
+    config.modeloActivoId = 'claude-prueba';
     assert.equal((await resolverModeloChat()).id, 'gpt-4o-mini');
     process.env.ANTHROPIC_API_KEY = 'sk-ant-prueba';
     invalidarModeloChat();
-    assert.equal((await resolverModeloChat()).id, 'claude-haiku-5-5');
+    assert.equal((await resolverModeloChat()).id, 'claude-prueba');
   });
 
   for (const codigo of ['P2021', 'P2022', 'P1001']) {
@@ -144,7 +145,7 @@ describe('resolverModeloChat', () => {
     delete process.env.NODE_ENV;
     process.env.MODELO_CHAT_FORZADO = 'no-existe';
     assert.equal((await resolverModeloChat()).id, 'gpt-4o-mini');
-    process.env.MODELO_CHAT_FORZADO = 'claude-haiku-5-5';
+    process.env.MODELO_CHAT_FORZADO = 'claude-prueba';
     assert.equal((await resolverModeloChat()).id, 'gpt-4o-mini');
   });
 });

@@ -110,10 +110,7 @@ describe('/api/admin/modelos-chat', () => {
     assert.equal(mini.claveConfigurada, true);
     assert.equal(typeof mini.costoPor1000.estimado, 'number');
     assert.ok(mini.precios.fuente.startsWith('https://'));
-    const claude = porId.get('claude-haiku-5-5');
-    assert.deepEqual([claude.habilitado, claude.seleccionable, claude.claveConfigurada], [false, false, false]);
-    assert.deepEqual(claude.avisos, ['sin evaluar']);
-    assert.equal(claude.motivoNoSeleccionable, 'Deshabilitado: falta la evaluación.');
+    assert.equal(porId.has('claude-haiku-5-5'), false, 'Haiku 5.5 salió de la lista');
     assert.equal(porId.get('gemini-3.1-flash-lite').motivoNoSeleccionable, 'Deshabilitado: sin sondear ni evaluar.');
     assert.equal(porId.get('gpt-6-luna').motivoNoSeleccionable, 'Deshabilitado: falta la evaluación.');
     assert.equal(porId.get('gemini-3.1-flash-lite').claveConfigurada, true);

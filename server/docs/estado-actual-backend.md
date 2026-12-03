@@ -279,6 +279,7 @@ Errores siempre como `{ "error": "mensaje" }`. `autenticar` responde 403 con `co
 | 21 | `20261106000000_fichas_del_portal` | | Datos de las fichas del portal y huellas de importación (SQL a mano, idempotente) |
 | 22 | `20261117120000_selector_modelo_chat` | `ec98627` | `modelo_chat`, `configuracion_chat`, `auditoria_modelo_chat`, `consultas.modelo` y el seed de los cuatro modelos (SQL a mano, idempotente) |
 | 23 | `20261125120000_consulta_tipo` | | `consultas.tipo` (`respuesta` por defecto o `aclaracion`, con `CHECK`) para registrar las aclaraciones del chat (SQL a mano, idempotente). Respaldo en la rama de Neon `respaldo-pre-tipo-consulta-2026-11-25` |
+| 24 | `20261203120000_quitar_claude_haiku` | | Borra `claude-haiku-5-5` de `modelo_chat` (no alcanzó el criterio); si era el activo, vuelve al por defecto. También sale del catálogo; el adaptador de Anthropic y su perfil quedan (SQL a mano, idempotente) |
 
 **Las de tu compañero (Felipe) están solo en otras ramas** y no existen en `dev-nata`:
 
@@ -925,7 +926,8 @@ dos evaluaciones y 0,004 de la prueba del circuito, unos 0,58 USD.
 4. Para la defensa, el modelo por defecto sigue siendo `gpt-4o-mini`.
 5. Gemini 3.1 Flash-Lite: cargar su clave, `sondear-modelos.js --modelo <id>` y `evaluar-modelo.js
    <id>`; hasta entonces queda deshabilitado. Claude Haiku 5.5 se evaluó el 25 y 26-11-2026 y no
-   alcanzó el criterio (ver "Evaluación de Claude Haiku 5.5").
+   alcanzó el criterio (ver "Evaluación de Claude Haiku 5.5"); el 03-12-2026 salió de la lista de
+   modelos (migración `20261203120000_quitar_claude_haiku` y catálogo).
 
 #### Reevaluación de `gpt-6-luna` (24-11-2026)
 

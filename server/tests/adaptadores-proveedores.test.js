@@ -82,7 +82,16 @@ const { ia } = await import('../src/core/ai/index.js');
 const { ErrorProveedorIA, esSinCredito } = await import('../src/core/ai/errores.js');
 const { modeloDelCatalogo } = await import('../src/config/modelos-chat.js');
 
-const CLAUDE = { ...modeloDelCatalogo('claude-haiku-5-5'), respaldo: null };
+// Haiku 5.5 salió del catálogo (no alcanzó el criterio), pero el adaptador y su perfil siguen.
+const CLAUDE = {
+  id: 'claude-haiku-5-5',
+  proveedor: 'anthropic',
+  modeloApi: 'claude-haiku-5-5',
+  nombre: 'Claude Haiku 5.5',
+  parametros: { thinking: 'disabled', effort: 'low', maxTokens: 1500, timeoutMs: 8000, reintentos: 1 },
+  precios: { entrada: 0.1, entradaNoCacheada: 0.1, entradaCacheada: 0.01, salida: 0.5 },
+  respaldo: null,
+};
 const GEMINI = { ...modeloDelCatalogo('gemini-3.1-flash-lite'), respaldo: null };
 const ESQUEMA = { name: 'respuesta_chat', strict: true, schema: { type: 'object', properties: { tipo: { type: 'string' } }, required: ['tipo'], additionalProperties: false } };
 const TURNOS = [{ rol: 'usuario', texto: 'hola' }, { rol: 'asistente', texto: '¿En qué te ayudo?' }, { rol: 'usuario', texto: 'pasaporte' }];
