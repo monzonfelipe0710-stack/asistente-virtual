@@ -199,10 +199,12 @@
 }
 
 /* Logo de ChatAP: más específico que .logoloop__node img para fijar su tamaño. */
+.institutional-mark--chatap { gap: 0.35rem; }
+
 .institutional-mark .institutional-mark__logo {
   display: block;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 2.25rem;
+  height: 2.25rem;
   object-fit: contain;
   user-select: none;
   pointer-events: none;

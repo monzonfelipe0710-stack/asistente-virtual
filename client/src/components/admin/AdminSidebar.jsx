@@ -139,16 +139,16 @@ export default function AdminSidebar({ open, onToggle }) {
         {!open ? (
           <button
             onClick={onToggle}
-            className="flex items-center justify-center w-10 h-10 rounded-xl cursor-pointer transition-transform duration-150 hover:scale-105"
+            className="flex items-center justify-center w-11 h-11 rounded-xl cursor-pointer transition-transform duration-150 hover:scale-105"
             aria-label="Expandir barra lateral"
             title="Expandir barra lateral"
           >
-            <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain select-none" />
+            <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-11 w-11 shrink-0 object-contain select-none" />
           </button>
         ) : (
           <>
-            <div className="flex items-center gap-3 min-w-0">
-              <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 shrink-0 object-contain select-none" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <img src="/chatap-logo.svg" alt="" aria-hidden="true" draggable={false} className="h-11 w-11 shrink-0 object-contain select-none" />
               <div className="flex flex-col min-w-0 leading-tight">
                 <span className="text-sm font-bold text-white tracking-tight truncate">ChatAP</span>
                 <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-widest mt-0.5">Admin</span>
