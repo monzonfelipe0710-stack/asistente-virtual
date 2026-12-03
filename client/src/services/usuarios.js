@@ -19,12 +19,6 @@ export async function listar({ estado } = {}) {
   return data;
 }
 
-/** GET /api/usuarios/pendientes — SUPERUSUARIO. */
-export async function pendientes() {
-  const { data } = await api.get("/api/usuarios/pendientes");
-  return data;
-}
-
 /** PATCH /api/usuarios/:id/aprobar — SUPERUSUARIO, solo PENDIENTE. */
 export async function aprobar(id) {
   const { data } = await api.patch(`/api/usuarios/${id}/aprobar`);
@@ -70,12 +64,6 @@ export async function reactivar(id) {
 /** PATCH /api/usuarios/me/perfil — actualiza el perfil de la cuenta autenticada. */
 export async function actualizarMiPerfil({ nombre, email }) {
   const { data } = await api.patch("/api/usuarios/me/perfil", { nombre, email });
-  return data;
-}
-
-/** DELETE /api/usuarios/me — elimina la cuenta autenticada. */
-export async function eliminarMiCuenta() {
-  const { data } = await api.delete("/api/usuarios/me");
   return data;
 }
 

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../common/Toast";
 import PasswordField from "../../common/PasswordField";
@@ -20,17 +19,14 @@ import { formatDateTime, timeAgo } from "../../../utils/date";
 
 export default function Seguridad() {
   const data = useProfileData();
-  const { user, changePassword, deleteAccount } = useAuth();
+  const { user, changePassword } = useAuth();
   const toast = useToast();
-  const navigate = useNavigate();
 
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwError, setPwError] = useState("");
   const [changing, setChanging] = useState(false);
   const [prefs, setPrefs] = useState(null);
   const [sessions, setSessions] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const currentPrefs = prefs ?? data?.prefs;
   const currentSessions = sessions ?? data?.sessions;
@@ -96,18 +92,6 @@ export default function Seguridad() {
     endOtherSessions(user.id, keep);
     setSessions(loadSessionsFor(user.id));
     toast("Se cerraron las demás sesiones de tu cuenta.", "success");
-  }
-
-  async function handleDelete() {
-    setDeleting(true);
-    try {
-      await deleteAccount();
-      toast("Tu cuenta fue eliminada.", "success");
-      navigate("/", { replace: true });
-    } catch (err) {
-      toast(err.message || "No se pudo borrar la cuenta.", "error");
-      setDeleting(false);
-    }
   }
 
   return (
@@ -219,46 +203,6 @@ export default function Seguridad() {
               ? "Sigue la configuración del sistema operativo."
               : "Aplica el tema seleccionado en toda la aplicación."}
           </p>
-        </div>
-      </div>
-
-      {/* Zona de peligro */}
-      <div className="card card-border border-bad/30">
-        <div className="p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-bold text-bad m-0">Zona de peligro</h3>
-              <p className="text-sm text-muted m-0 mt-1">
-                {confirmDelete
-                  ? "Se borrará tu cuenta, tus solicitudes, conversaciones y notificaciones. No se puede deshacer."
-                  : "Borrá tu cuenta de forma definitiva."}
-              </p>
-            </div>
-            {!confirmDelete ? (
-              <button
-                onClick={() => setConfirmDelete(true)}
-                className="shrink-0 px-4 py-2.5 rounded-xl bg-bad text-paper text-[13px] font-semibold hover:opacity-90 transition cursor-pointer"
-              >
-                Borrar mi cuenta
-              </button>
-            ) : (
-              <div className="flex gap-2 shrink-0">
-                <button
-                  onClick={() => setConfirmDelete(false)}
-                  className="px-4 py-2.5 rounded-xl border border-line text-[13px] font-semibold text-muted hover:bg-mist hover:text-ink transition cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="px-4 py-2.5 rounded-xl bg-bad text-paper text-[13px] font-semibold hover:opacity-90 transition cursor-pointer disabled:opacity-60"
-                >
-                  {deleting ? "Eliminando…" : "Sí, eliminar"}
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useMemo } from "react";
 import { useSessionStore } from "../store/session";
 import { login as loginRequest, solicitarRecuperacion, restablecer, cambiarPassword as cambiarPasswordRequest } from "../services/auth";
-import { registroCiudadano as registroCiudadanoRequest, actualizarMiPerfil as actualizarMiPerfilRequest, eliminarMiCuenta as eliminarMiCuentaRequest } from "../services/usuarios";
+import { registroCiudadano as registroCiudadanoRequest, actualizarMiPerfil as actualizarMiPerfilRequest } from "../services/usuarios";
 import {
   findLocalCitizen,
   verifyLocalCitizen,
@@ -316,19 +316,6 @@ export function AuthProvider({ children }) {
     logoutSession();
   }, [logoutSession]);
 
-  const deleteAccount = useCallback(async () => {
-    const session = useSessionStore.getState();
-    const current = session.usuario || usuario || {};
-    if (session.token) {
-      await eliminarMiCuentaRequest();
-    } else {
-      // Las cuentas de demostración viven únicamente en este navegador.
-      const users = loadUsers();
-      saveUsers(users.filter((candidate) => candidate.id !== current.id));
-    }
-    logoutSession();
-  }, [usuario, logoutSession]);
-
   // Flujo de recuperación de contraseña contra el backend real
   // (POST /api/auth/recuperar y POST /api/auth/restablecer).
   const requestPasswordReset = useCallback(async (email) => {
@@ -379,7 +366,6 @@ export function AuthProvider({ children }) {
         resetPassword,
         updateProfile,
         changePassword,
-        deleteAccount,
       }}
     >
       {children}
