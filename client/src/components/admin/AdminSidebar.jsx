@@ -242,10 +242,12 @@ export default function AdminSidebar({ open, onToggle }) {
                         >
                           {link.label}
                         </span>
+                        {/* Colapsado se oculta: su ml-auto absorbería el espacio libre y
+                            correría el ícono del ítem activo hacia la izquierda. */}
                         {isActive && (
                           <span
-                            className={`ml-auto w-1.5 h-1.5 rounded-full shrink-0 transition-opacity duration-300 ${
-                              open ? "opacity-100" : "opacity-0"
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              open ? "ml-auto" : "hidden"
                             }`}
                             style={{ backgroundColor: "var(--sidebar-active-text)" }}
                           />
