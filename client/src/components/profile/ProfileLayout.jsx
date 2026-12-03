@@ -20,17 +20,17 @@ export default function ProfileLayout() {
 
   const isStaff = userRole === "ADMINISTRADOR" || isSuperadmin;
 
+  // El Resumen del personal queda oculto: sus contadores salían de datos de ejemplo
+  // (mockSiged, mockEmployeeApprovals) y de cuentas locales del navegador.
   const nav =
     isSuperadmin
       ? [
-          { key: "resumen", label: "Resumen", icon: ICONS.activity },
           { key: "permisos", label: "Permisos", icon: ICONS.shield },
           { key: "auditoria", label: "Auditoría", icon: ICONS.activity },
           { key: "seguridad", label: "Seguridad", icon: ICONS.lock },
         ]
       : isStaff
       ? [
-          { key: "resumen", label: "Resumen", icon: ICONS.activity },
           { key: "permisos", label: "Permisos", icon: ICONS.shield },
           { key: "seguridad", label: "Seguridad", icon: ICONS.lock },
         ]
