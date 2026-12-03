@@ -106,7 +106,8 @@ export default function Dashboard() {
       to: "/admin/calificaciones",
       label: "Ver calificaciones",
       desc: "Analizá las respuestas del asistente.",
-      count: metricas.calificaciones?.total || 0,
+      // El total (útiles + no útiles) solo le llega al superusuario.
+      count: isSuperUser ? metricas.calificaciones?.total || 0 : null,
     },
     can("reportes") && {
       to: "/admin/reportes",
