@@ -11,9 +11,3 @@ export async function preguntar(pregunta, mensajes = null) {
   });
   return data;
 }
-
-/** GET /api/chat/checklist/:tramiteId — requisitos y datos para preparar la presentación. */
-export async function obtenerChecklist(tramiteId) {
-  const { data } = await api.get(`/api/chat/checklist/${tramiteId}`);
-  return data;
-}

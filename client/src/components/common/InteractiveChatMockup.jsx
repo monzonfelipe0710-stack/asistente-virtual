@@ -208,7 +208,6 @@ export default function InteractiveChatMockup() {
               typedText={!reduced && message.id === current?.id ? typedText : ""}
               reaction="idle"
               onFollowUp={() => {}}
-              onChecklist={() => {}}
               onRate={() => {}}
             />
           </div>
@@ -220,7 +219,6 @@ export default function InteractiveChatMockup() {
             typedText={typedText}
             reaction="idle"
             onFollowUp={() => {}}
-            onChecklist={() => {}}
             onRate={() => {}}
           />
         )}

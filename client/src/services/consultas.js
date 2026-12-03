@@ -5,11 +5,6 @@ export async function misConsultas() {
   return data;
 }
 
-export async function resumenConsultas() {
-  const { data } = await api.get("/api/consultas/resumen");
-  return data;
-}
-
 export async function calificarConsulta(id, calificacion, { token = null, motivo = "" } = {}) {
   const { data } = await api.patch(`/api/consultas/${id}/calificar`, {
     calificacion,

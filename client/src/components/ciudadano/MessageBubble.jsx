@@ -73,21 +73,6 @@ function WizardStart({ action, onFollowUp }) {
   );
 }
 
-function ChecklistButton({ action, onChecklist }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChecklist?.(action)}
-      className="mt-2 inline-flex items-center gap-2 rounded-xl border border-line bg-paper px-4 py-2.5 min-h-11 text-sm font-semibold text-brand-deep transition-colors hover:bg-mist"
-    >
-      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 5h11M8 10h11M8 15h6M4 5h.01M4 10h.01M4 15h.01M5 21h14a1 1 0 001-1V4a1 1 0 00-1-1H5a1 1 0 00-1 1v16a1 1 0 001 1z" />
-      </svg>
-      {action.label}
-    </button>
-  );
-}
-
 function renderInline(text, keyPrefix = "inline") {
   const parts = String(text).split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/g);
   return parts.map((part, index) => {
@@ -161,7 +146,6 @@ function MessageBubble({
   typedText = "",
   reaction = "idle",
   onFollowUp,
-  onChecklist,
   onRate,
 }) {
   const [ratingBusy, setRatingBusy] = useState(false);
@@ -283,9 +267,6 @@ function MessageBubble({
             }
             if (action.type === "download") {
               return <DownloadButton key={index} action={action} />;
-            }
-            if (action.type === "checklist") {
-              return <ChecklistButton key={index} action={action} onChecklist={onChecklist} />;
             }
             if (action.type === "location") {
               return <LocationCard key={index} action={action} />;

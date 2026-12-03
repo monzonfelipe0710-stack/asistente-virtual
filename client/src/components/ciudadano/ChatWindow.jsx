@@ -6,7 +6,7 @@ import ChatHistoryPanel from "./ChatHistoryPanel";
 import Navbar from "../common/Navbar";
 import { BotReactionController } from "./BotReactionController";
 import { wizards } from "../../data/wizard";
-import { obtenerChecklist, preguntar } from "../../services/chat";
+import { preguntar } from "../../services/chat";
 import { eliminarConsulta } from "../../services/consultas";
 import { useChat } from "../../context/ChatContext";
 import { useAuth } from "../../context/AuthContext";
@@ -290,12 +290,10 @@ export default function ChatWindow({ initialQuery = null }) {
   useEffect(() => {
     actionsRef.current = {
       followUp: handleFollowUp,
-      checklist: handleChecklist,
       rate: handleRate,
     };
   });
   const onFollowUp = useCallback((payload) => actionsRef.current.followUp?.(payload), []);
-  const onChecklist = useCallback((action) => actionsRef.current.checklist?.(action), []);
   const onRate = useCallback((id, value) => actionsRef.current.rate?.(id, value), []);
 
   const [speechSupported] = useState(
@@ -735,12 +733,6 @@ export default function ChatWindow({ initialQuery = null }) {
               title: "Trámites relacionados:",
               options: tramites.map((t) => ({ label: t.nombre, value: t.nombre })),
             },
-            ...tramites.map((tramite) => ({
-              type: "checklist",
-              tramiteId: tramite.id,
-              tramiteNombre: tramite.nombre,
-              label: `Descargar checklist · ${tramite.nombre}`,
-            })),
           ];
         }
       }
@@ -916,65 +908,6 @@ export default function ChatWindow({ initialQuery = null }) {
     controllerRef.current?.onEvent("userMessageSent", { text: t });
     respondTo(t, userMessageId, immediateConsultaId);
     return true;
-  }
-
-  async function handleChecklist(action) {
-    try {
-      const tramite = await obtenerChecklist(action.tramiteId);
-      const requisitos = tramite.requisitos?.length
-        ? tramite.requisitos.map((requisito) => {
-            const detalles = [
-              requisito.dondeSeConsigue && `Dónde conseguirlo: ${requisito.dondeSeConsigue}`,
-              requisito.costo != null && Number(requisito.costo) > 0
-                ? `Costo: $${requisito.costo}`
-                : null,
-            ].filter(Boolean);
-            return `[ ] ${requisito.descripcion}${detalles.length ? ` (${detalles.join(" · ")})` : ""}`;
-          })
-        : ["[ ] Consultar los requisitos directamente con la oficina correspondiente."];
-      const oficinas = tramite.mesas?.length
-        ? tramite.mesas.map((mesa) =>
-            `- ${[mesa.nombre, mesa.direccion, mesa.localidad].filter(Boolean).join(", ")}`
-          )
-        : ["- Consultar dónde presentar el trámite con la oficina correspondiente."];
-      const documentos = tramite.documentos?.length
-        ? tramite.documentos.map((documento) => `[ ] ${documento.nombre}`)
-        : ["- No hay formularios descargables registrados."];
-      const costo = tramite.costo == null || Number(tramite.costo) === 0
-        ? "Sin costo informado"
-        : `$${tramite.costo}`;
-      const contenido = [
-        `CHECKLIST: ${tramite.nombre}`,
-        "",
-        `Costo del trámite: ${costo}`,
-        "",
-        "DOCUMENTACIÓN",
-        ...requisitos,
-        "",
-        "FORMULARIOS",
-        ...documentos,
-        "",
-        "DÓNDE PRESENTARLO",
-        ...oficinas,
-        "",
-        "Preparado con información de ChatAP. Confirmá los requisitos vigentes antes de iniciar el trámite.",
-      ].join("\n");
-      const blob = new Blob([contenido], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const nombreSeguro = tramite.nombre
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-zA-Z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .toLowerCase();
-      link.href = url;
-      link.download = `checklist-${nombreSeguro || tramite.id}.txt`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      toast?.(apiErrorMessage(error, "No se pudo generar el checklist."), "error");
-    }
   }
 
   function handleRate(messageId, calificacion, motivoCalificacion = null) {
@@ -1164,14 +1097,7 @@ export default function ChatWindow({ initialQuery = null }) {
           id: `consulta-${query.id}-respuesta`,
           type: "bot",
           text: query.answer,
-          action: query.tramite
-            ? {
-                type: "checklist",
-                tramiteId: query.tramite.id,
-                tramiteNombre: query.tramite.nombre,
-                label: `Descargar checklist · ${query.tramite.nombre}`,
-              }
-            : null,
+          action: null,
           timestamp,
           consultaId: query.id,
           calificacion: query.calificacion,
@@ -1601,7 +1527,6 @@ export default function ChatWindow({ initialQuery = null }) {
                   typedText={msg.id === speakingId ? typedText : ""}
                   reaction={reaction}
                   onFollowUp={onFollowUp}
-                  onChecklist={onChecklist}
                   onRate={onRate}
                 />
               </div>
