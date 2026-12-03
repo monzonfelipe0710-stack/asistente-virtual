@@ -24,16 +24,13 @@ const CONTENT = {
         "Las respuestas automáticas son orientativas y pueden contener errores, estar incompletas o no reflejar una actualización normativa reciente. Cuando una decisión dependa de una norma, un expediente o una evaluación administrativa, verificá la información por los canales oficiales correspondientes.",
         "Una respuesta del asistente no reemplaza una resolución administrativa, una notificación oficial ni el asesoramiento de la autoridad competente. Los plazos y requisitos deben confirmarse en la fuente oficial del trámite."
       ]},
-      { title: "5. Documentos y archivos", paragraphs: [
-        "Si la plataforma permite adjuntar archivos, cargá únicamente materiales relacionados con tu consulta y que estés autorizado a compartir. Evitá incluir contraseñas, datos bancarios o información personal de otras personas que no sea necesaria."
-      ]},
-      { title: "6. Disponibilidad y cambios", paragraphs: [
+      { title: "5. Disponibilidad y cambios", paragraphs: [
         "No se garantiza que el servicio esté disponible de forma ininterrumpida ni que todas las funciones estén habilitadas en todo momento. Las condiciones podrán actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La versión vigente deberá publicarse en esta página con su fecha de actualización."
       ]},
-      { title: "7. Propiedad intelectual", paragraphs: [
+      { title: "6. Propiedad intelectual", paragraphs: [
         "Los nombres, marcas, diseños, textos y componentes del servicio pertenecen a sus titulares correspondientes o se utilizan con la autorización aplicable. No se concede permiso para reutilizarlos de forma que sugiera una aprobación institucional inexistente."
       ]},
-      { title: "8. Contacto y responsable del servicio", paragraphs: [
+      { title: "7. Contacto y responsable del servicio", paragraphs: [
         "Responsable institucional: la Subsecretaría de Recursos Humanos de la Provincia de Formosa. Los datos de contacto y el canal oficial se publican en la sección de contacto de esta plataforma.",
         "Canal oficial de consultas sobre estas condiciones: la mesa de entrada o el canal de contacto publicado en esta plataforma."
       ]}
@@ -48,18 +45,18 @@ const CONTENT = {
         "El responsable del tratamiento es la Subsecretaría de Recursos Humanos de la Provincia de Formosa. Sus datos de contacto y canal oficial se publican en la sección de contacto de esta plataforma."
       ]},
       { title: "2. Qué información puede recopilarse", paragraphs: [
-        "Según las funciones que utilices y la configuración efectiva del sistema, la plataforma puede tratar datos de registro e identificación (por ejemplo, nombre, correo electrónico o documento), el contenido de las consultas, los archivos que decidas adjuntar (si esa función está habilitada) y datos técnicos necesarios para operar y proteger el servicio.",
+        "Según las funciones que utilices y la configuración efectiva del sistema, la plataforma puede tratar datos de registro e identificación (por ejemplo, nombre, correo electrónico o documento), el contenido de las consultas y datos técnicos necesarios para operar y proteger el servicio.",
         "No envíes contraseñas, datos bancarios ni información sensible que no sea necesaria para resolver tu consulta. Si compartís datos de otra persona, asegurate de tener una base legítima para hacerlo."
       ]},
       { title: "3. Para qué se utiliza la información", paragraphs: [
         "La información puede utilizarse para crear y administrar la cuenta, responder consultas, mostrar el historial asociado a la cuenta, mantener la seguridad, diagnosticar errores y mejorar el funcionamiento del servicio, siempre de acuerdo con las finalidades que la institución responsable determine y comunique."
       ]},
-      { title: "4. Consultas, archivos y servicios externos", paragraphs: [
+      { title: "4. Consultas y servicios externos", paragraphs: [
         "Para responder consultas, la plataforma puede apoyarse en proveedores de infraestructura y modelos de lenguaje configurados por el organismo responsable. El tratamiento concreto —proveedor, ubicación del procesamiento, contratos y plazos de conservación— debe ser definido y comunicado por la institución a cargo del servicio.",
-        "Si la función de adjuntar archivos está habilitada, cargá únicamente documentación relacionada con tu consulta. El catálogo de documentos puede utilizar almacenamiento externo configurado por la institución. La configuración efectiva de producción debe ser validada antes de publicar esta política como definitiva."
+        "El catálogo de documentos y formularios descargables puede utilizar almacenamiento externo configurado por la institución. La configuración efectiva de producción debe ser validada antes de publicar esta política como definitiva."
       ]},
       { title: "5. Conservación y seguridad", paragraphs: [
-        "Los datos deben conservarse solo durante el plazo necesario para las finalidades informadas y de acuerdo con las obligaciones legales y administrativas aplicables. El plazo concreto de conservación del registro, el historial, los archivos y los registros técnicos debe ser definido y publicado por el responsable institucional.",
+        "Los datos deben conservarse solo durante el plazo necesario para las finalidades informadas y de acuerdo con las obligaciones legales y administrativas aplicables. El plazo concreto de conservación del registro, el historial y los registros técnicos debe ser definido y publicado por el responsable institucional.",
         "La plataforma debe implementar medidas de seguridad adecuadas. Ningún sistema puede prometer seguridad absoluta; no incluyas en tus consultas información que no sea necesaria."
       ]},
       { title: "6. Derechos de las personas", paragraphs: [
