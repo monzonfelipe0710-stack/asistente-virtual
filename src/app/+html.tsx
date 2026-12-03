@@ -6,6 +6,9 @@ import type { PropsWithChildren } from 'react';
 // además, sin barra de desplazamiento: el texto se sigue recorriendo con las flechas.
 const estiloDeLosCampos = `
 input, textarea { outline: none; }
+@media (forced-colors: active) {
+  input:focus-visible, textarea:focus-visible { outline: 2px solid; outline-offset: 2px; }
+}
 #campo-del-chat { scrollbar-width: none; }
 @supports not (scrollbar-color: auto) {
   #campo-del-chat::-webkit-scrollbar { display: none; }

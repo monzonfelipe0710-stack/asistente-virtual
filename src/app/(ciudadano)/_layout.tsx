@@ -2,14 +2,15 @@ import { Drawer, type DrawerContentComponentProps } from "expo-router/drawer";
 import { useState } from "react";
 import { useWindowDimensions } from "react-native";
 
-import { cerrarMenu, MenuLateral, type SeccionDeMenu } from "@/componentes/menu/MenuLateral";
-import { ListaDeChats } from "@/componentes/menu/ListaDeChats";
-import { opcionesDelMenu } from "@/navegacion/opcionesDelMenu";
-import { PieCiudadano } from "@/componentes/menu/PieCiudadano";
-import { VentanaAccesibilidad } from "@/componentes/menu/VentanaAccesibilidad";
-import { useColors } from "@/tema/theme";
-import { useAuth } from "@/estado/AuthContext";
-import { ChatProvider, useConversacion } from "@/estado/ChatContext";
+import { cerrarMenu, MenuLateral, type SeccionDeMenu } from "@/components/menu/menu-lateral";
+import { ListaDeChats } from "@/components/menu/lista-de-chats";
+import { opcionesDelMenu } from "@/constants/opciones-del-menu";
+import { PieCiudadano } from "@/components/menu/pie-ciudadano";
+import { VentanaAccesibilidad } from "@/components/menu/ventana-accesibilidad";
+import { useSesionActual } from "@/hooks/use-sesion";
+import { ChatProvider } from "@/context/chat";
+import { useNavegacionDeChats } from "@/hooks/use-conversaciones";
+import { useColors } from "@/hooks/use-colors";
 
 function MenuCiudadano({
   drawer,
@@ -18,8 +19,8 @@ function MenuCiudadano({
   drawer: DrawerContentComponentProps;
   abrirAccesibilidad: () => void;
 }) {
-  const { nuevoChat } = useConversacion();
-  const { user } = useAuth();
+  const { nuevoChat } = useNavegacionDeChats();
+  const { user } = useSesionActual();
   const secciones: SeccionDeMenu[] = [
     {
       items: [

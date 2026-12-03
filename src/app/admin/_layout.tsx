@@ -3,23 +3,23 @@ import { Drawer } from "expo-router/drawer";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from "react-native";
 
-import { DialogoCerrarSesion } from "@/componentes/menu/DialogoCerrarSesion";
-import { EncabezadoFlotante } from "@/componentes/menu/Encabezado";
+import { DialogoCerrarSesion } from "@/components/menu/dialogo-cerrar-sesion";
+import { EncabezadoFlotante } from "@/components/menu/encabezado";
 import {
   cerrarMenu,
   MenuLateral,
   type ItemDeMenu,
   type SeccionDeMenu,
-} from "@/componentes/menu/MenuLateral";
-import { opcionesDelMenu } from "@/navegacion/opcionesDelMenu";
-import { PieAdmin } from "@/componentes/menu/PieAdmin";
-import { VentanaAccesibilidad } from "@/componentes/menu/VentanaAccesibilidad";
-import { Btn } from "@/componentes/ui/Btn";
-import { PantallaAviso } from "@/componentes/ui/PantallaAviso";
-import { useColors } from "@/tema/theme";
-import { useAuth } from "@/estado/AuthContext";
-import { usePermisos } from "@/hooks/usePermisos";
-import type { Permission } from "@/constantes/permisos";
+} from "@/components/menu/menu-lateral";
+import { opcionesDelMenu } from "@/constants/opciones-del-menu";
+import { PieAdmin } from "@/components/menu/pie-admin";
+import { VentanaAccesibilidad } from "@/components/menu/ventana-accesibilidad";
+import { Btn } from "@/components/ui/btn";
+import { PantallaAviso } from "@/components/ui/pantalla-aviso";
+import { useAccionesDeAcceso, useSesionActual } from "@/hooks/use-sesion";
+import { useColors } from "@/hooks/use-colors";
+import { usePermisos } from "@/hooks/use-permisos";
+import type { Permission } from "@/constants/permisos";
 
 const PANTALLAS: {
   pantalla: string;
@@ -82,7 +82,7 @@ function AccesoRestringido({
   onCancelar: () => void;
 }) {
   const router = useRouter();
-  const { logout } = useAuth();
+  const { logout } = useAccionesDeAcceso();
 
   return (
     <PantallaAviso
@@ -100,7 +100,7 @@ function AccesoRestringido({
 export default function LayoutAdmin() {
   const C = useColors();
   const { width } = useWindowDimensions();
-  const { user, isStaff, loading } = useAuth();
+  const { user, isStaff, loading } = useSesionActual();
   const { can } = usePermisos();
   const [accesibilidadAbierta, setAccesibilidadAbierta] = useState(false);
   const [confirmando, setConfirmando] = useState(false);

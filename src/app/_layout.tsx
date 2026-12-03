@@ -6,11 +6,12 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AreasSegurasDelMarco } from "@/componentes/ui/AreasSegurasDelMarco";
-import { ToastProvider } from "@/componentes/ui/Toast";
-import { ArchivosDeFuentes, useColors, useColorScheme } from "@/tema/theme";
-import { AuthProvider } from "@/estado/AuthContext";
-import { cargarAjustes } from "@/estado/accesibilidad";
+import { AreasSegurasDelMarco } from "@/components/ui/areas-seguras-del-marco";
+import { ToastProvider } from "@/components/ui/toast";
+import { ArchivosDeFuentes } from "@/constants/theme";
+import { AuthProvider } from "@/context/auth";
+import { useColors, useColorScheme } from "@/hooks/use-colors";
+import { AjustesDeAccesibilidad } from "@/services/ajustes-de-accesibilidad";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -30,7 +31,7 @@ function usePrepararApp() {
   }, [listo]);
 
   useEffect(() => {
-    cargarAjustes();
+    AjustesDeAccesibilidad.obtenerInstancia().cargar();
   }, []);
 
   return listo;
@@ -56,11 +57,11 @@ function Rutas() {
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.canvas } }}>
         <Stack.Screen name="(ciudadano)" />
-        <Stack.Screen name="(publico)/login" options={{ title: "ChatAP · Iniciar sesión" }} />
-        <Stack.Screen name="(publico)/recuperar" options={{ title: "ChatAP · Recuperar contraseña" }} />
-        <Stack.Screen name="(publico)/restablecer" options={{ title: "ChatAP · Restablecer contraseña" }} />
+        <Stack.Screen name="login" options={{ title: "ChatAP · Iniciar sesión" }} />
+        <Stack.Screen name="recuperar" options={{ title: "ChatAP · Recuperar contraseña" }} />
+        <Stack.Screen name="restablecer" options={{ title: "ChatAP · Restablecer contraseña" }} />
         <Stack.Screen
-          name="(publico)/cambiar-password"
+          name="cambiar-password"
           options={{ title: "ChatAP · Cambiar contraseña", gestureEnabled: false }}
         />
         <Stack.Screen name="perfil" options={{ title: "ChatAP · Mi perfil" }} />
