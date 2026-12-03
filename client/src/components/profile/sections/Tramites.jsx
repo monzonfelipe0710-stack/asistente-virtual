@@ -47,17 +47,23 @@ function Timeline({ status }) {
 
 function TramiteRow({ t, onClick }) {
   return (
-    <li className="py-3 px-4 hover:bg-mist/70 transition-colors cursor-pointer" onClick={onClick}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink m-0 truncate">{t.type}</p>
-          <p className="text-[11px] font-mono text-faint m-0 mt-0.5">{t.id} · {formatDate(t.date)}</p>
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full py-3 px-4 text-left hover:bg-mist/70 transition-colors cursor-pointer"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink m-0 truncate">{t.type}</p>
+            <p className="text-[11px] font-mono text-faint m-0 mt-0.5">{t.id} · {formatDate(t.date)}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <StatusPill status={t.status} />
+            <span className="text-faint" aria-hidden="true">›</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <StatusPill status={t.status} />
-          <span className="text-faint" aria-hidden="true">›</span>
-        </div>
-      </div>
+      </button>
     </li>
   );
 }

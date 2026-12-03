@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
+import useDialogA11y from "./useDialogA11y";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export default function useKeyboardShortcut(key, ctrlKey, handler) {
@@ -17,13 +18,9 @@ export default function useKeyboardShortcut(key, ctrlKey, handler) {
 }
 
 export function KeyboardShortcutHelp({ open, onClose }) {
-  useEffect(() => {
-    function handler(e) {
-      if (e.key === "Escape") onClose();
-    }
-    if (open) window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  const panelRef = useRef(null);
+  const titleId = useId();
+  useDialogA11y(panelRef, { active: open, onClose });
 
   if (!open) return null;
 
@@ -35,10 +32,18 @@ export function KeyboardShortcutHelp({ open, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
-      <div className="card card-border p-6 max-w-md w-full mx-4 animate-scale-in" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="card card-border p-6 max-w-md w-full mx-4 animate-scale-in outline-none"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-primary m-0">Atajos de Teclado</h2>
-          <button onClick={onClose} className="text-muted hover:text-muted cursor-pointer"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+          <h2 id={titleId} className="text-sm font-semibold text-primary m-0">Atajos de Teclado</h2>
+          <button onClick={onClose} aria-label="Cerrar ayuda de atajos" className="text-muted hover:text-muted cursor-pointer"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
         </div>
         <div className="space-y-2">
           {items.map(({ keys, desc }) => (

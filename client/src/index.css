@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Piso de legibilidad: las micro-tipografías de 9–11px se elevan a 12px.
+   Mantiene metadatos legibles sin alterar la jerarquía del contenido. */
+.text-\[9px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
 /* PP Neue Montreal Typeface Family */
 @font-face {
   font-family: "PP Neue Montreal";
@@ -87,7 +96,7 @@
   --color-soft: #D5E2F1;
   --color-line: rgba(15, 23, 48, 0.12);
   --color-muted: #4A5578;
-  --color-faint: #7E8BA7;
+  --color-faint: #5B6883;
 
   /* Acentos de espécimen Pangram Pangram */
   --color-dark: #0F1730;
@@ -163,7 +172,7 @@
   --color-soft: #132247;
   --color-line: rgba(234, 240, 250, 0.12);
   --color-muted: #8A9BC0;
-  --color-faint: #4E5F85;
+  --color-faint: #7E8BA7;
   --color-brand: #4D7DFF;
   --color-brand-dark: #3A6AE0;
   --color-brand-deep: #2F55C0;
