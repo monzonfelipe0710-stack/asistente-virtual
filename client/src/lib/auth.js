@@ -47,7 +47,8 @@ export function hashPassword(password) {
           .join("")
       );
   } catch {
-    return Promise.resolve("plain:" + password);
+    // Sin crypto.subtle (por ejemplo, http fuera de localhost) no se guarda ni se compara en claro.
+    return Promise.reject(new Error("No se puede verificar la contraseña en este navegador. Ingresá desde una conexión segura."));
   }
 }
 
