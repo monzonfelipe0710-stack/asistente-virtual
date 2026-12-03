@@ -10,7 +10,7 @@ import {
   loadUsers,
   saveUsers,
 } from "../lib/auth";
-import { apiErrorMessage } from "../lib/api";
+import { apiErrorMessage, conMensajeApi } from "../lib/api";
 import { generoCode } from "../lib/genero";
 import {
   splitFullName,
@@ -327,7 +327,7 @@ export function AuthProvider({ children }) {
     if (!password || password.length < 8) {
       throw new Error("La contraseña debe tener al menos 8 caracteres.");
     }
-    const data = await restablecer({ token, password });
+    const data = await conMensajeApi(restablecer({ token, password }), "No se pudo restablecer la contraseña.");
     return data?.mensaje || "Tu contraseña fue actualizada. Ya podés iniciar sesión.";
   }, []);
 
@@ -341,7 +341,10 @@ export function AuthProvider({ children }) {
       if (!session.token) {
         throw new Error("El cambio de contraseña está disponible solo para cuentas registradas en el backend.");
       }
-      const data = await cambiarPasswordRequest({ passwordActual: current, passwordNueva: next });
+      const data = await conMensajeApi(
+        cambiarPasswordRequest({ passwordActual: current, passwordNueva: next }),
+        "No se pudo cambiar la contraseña."
+      );
       const token = data?.token || session.token;
       const mergedUser = { ...usuarioActual, ...(data?.usuario || {}) };
       setSession({ token, usuario: mergedUser });

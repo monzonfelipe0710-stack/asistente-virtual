@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiErrorMessage } from "../lib/api";
 import { listar } from "../services/usuarios";
 
 export function useCuentas(activo = true) {
@@ -12,7 +13,7 @@ export function useCuentas(activo = true) {
       setCuentas(Array.isArray(data) ? data : []);
       setError("");
     } catch (err) {
-      setError(err?.message || "No se pudieron cargar las cuentas.");
+      setError(apiErrorMessage(err, "No se pudieron cargar las cuentas."));
     }
   }, [activo]);
 

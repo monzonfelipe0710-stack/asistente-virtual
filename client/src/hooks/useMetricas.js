@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiErrorMessage } from "../lib/api";
 import * as metricasService from "../services/metricas";
 
 const VACIO = {
@@ -24,7 +25,7 @@ export function useMetricas() {
       setMetricas({ resumen, sinRespuesta, porTramite, calificaciones });
       setError("");
     } catch (err) {
-      setError(err?.message || "No se pudieron cargar las métricas.");
+      setError(apiErrorMessage(err, "No se pudieron cargar las métricas."));
     } finally {
       setLoading(false);
     }

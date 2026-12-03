@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiErrorMessage } from "../lib/api";
 import { listar } from "../services/tramites";
 
 export function useTramites() {
@@ -12,7 +13,7 @@ export function useTramites() {
       setTramites(Array.isArray(data) ? data : []);
       setError("");
     } catch (err) {
-      setError(err?.message || "No se pudieron cargar los trámites.");
+      setError(apiErrorMessage(err, "No se pudieron cargar los trámites."));
     } finally {
       setLoading(false);
     }

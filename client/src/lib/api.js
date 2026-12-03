@@ -60,3 +60,12 @@ export function apiErrorMessage(error, fallback = "Ocurrió un error. Intentá n
   if (!error?.response) return "No se pudo conectar con el servidor. Intentá nuevamente.";
   return fallback;
 }
+
+/** Espera el pedido y, si falla, lo rechaza con el mensaje del backend en vez del texto de axios. */
+export async function conMensajeApi(promesa, fallback) {
+  try {
+    return await promesa;
+  } catch (error) {
+    throw new Error(apiErrorMessage(error, fallback), { cause: error });
+  }
+}
