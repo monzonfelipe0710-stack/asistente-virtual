@@ -2,9 +2,9 @@ import { api } from "../lib/api";
 
 /**
  * Trámites. Ojo con las formas según el endpoint:
- * - GET /      → todos los trámites (publicados o no), con sector y encargado,
- *                sin requisitos ni mesas. No filtra por dueño: el panel del
- *                admin filtra en el front por encargado.id.
+ * - GET /      → con sector y encargado, sin requisitos ni mesas. Al SU, todos;
+ *                al ADM, los de sus sectores y los publicados de otros (para
+ *                quedarse con los propios: useTramites({ soloMisSectores })).
  * - POST /     → 201 con requisitos y mesas (mesas SIN objeto .mesa),
  *                pero SIN sector ni encargado.
  * - GET /:id   → detalle completo (requisitos, mesas con .mesa, sector, encargado).

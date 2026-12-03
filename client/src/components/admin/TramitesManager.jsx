@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTramites } from "../../hooks/useTramites";
+import { useAdmin } from "../../context/AdminContext";
 import useSortable from "../../hooks/useSortable";
 import { listar as listarSectores } from "../../services/sectores";
 import { listar as listarMesas } from "../../services/mesas";
@@ -21,7 +22,8 @@ function sectorDe(tramite) {
 }
 
 export default function TramitesManager() {
-  const { tramites, loading, error, recargar } = useTramites();
+  const { isSuperUser } = useAdmin();
+  const { tramites, loading, error, recargar } = useTramites({ soloMisSectores: !isSuperUser });
   const [estado, setEstado] = useState("Todos");
   const [sector, setSector] = useState("Todos");
   const [query, setQuery] = useState("");

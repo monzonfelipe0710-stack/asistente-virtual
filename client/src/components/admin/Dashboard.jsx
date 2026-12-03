@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useAdmin } from "../../context/AdminContext";
+import { roleLabel } from "../../lib/roles";
 import { useMetricas } from "../../hooks/useMetricas";
 import { useTramites } from "../../hooks/useTramites";
 import { useCuentas } from "../../hooks/useCuentas";
@@ -63,7 +64,7 @@ function Donut({ datos, total }) {
 export default function Dashboard() {
   const { can, isSuperUser } = useAdmin();
   const { metricas, loading: cargandoMetricas, error: errorMetricas } = useMetricas();
-  const { tramites, loading: cargandoTramites } = useTramites();
+  const { tramites, loading: cargandoTramites } = useTramites({ soloMisSectores: !isSuperUser });
   const { cuentas } = useCuentas(isSuperUser);
 
   const respuestas = metricas.resumen?.respuestas || {};
@@ -124,7 +125,7 @@ export default function Dashboard() {
         description="Una vista rápida de la actividad del asistente y del trabajo pendiente en el panel."
       >
         <Badge tone="bg-brand-deep/10 text-brand-deep">
-          {isSuperUser ? "Superusuario" : "Empleado"}
+          {roleLabel(isSuperUser ? "SUPERUSUARIO" : "ADMINISTRADOR")}
         </Badge>
       </PageHeader>
 
@@ -145,19 +146,20 @@ export default function Dashboard() {
               label="Sin respuesta"
               value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
               tone="warn"
-              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el administrador" : undefined}
             />
             <StatCard
               label="Aclaraciones"
               value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
               tone="muted"
-              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+              hint={aclaraciones == null && !isSuperUser ? "Disponible para el administrador" : undefined}
             />
             <StatCard
               label="Satisfacción"
-              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
+              value={isSuperUser ? satisfaccion ?? "—" : "n/a"}
+              suffix="%"
               tone="ok"
-              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
+              hint={isSuperUser ? (satisfaccion == null ? "Sin calificaciones" : undefined) : "No disponible para empleados"}
             />
           </div>
 

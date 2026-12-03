@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTramites } from "../../hooks/useTramites";
+import { useAdmin } from "../../context/AdminContext";
 import {
   listar as listarDocumentos,
   subir,
@@ -25,7 +26,8 @@ function extensionDe(nombre = "") {
 
 export default function Documentos() {
   const addToast = useToast();
-  const { tramites, loading, error } = useTramites();
+  const { isSuperUser } = useAdmin();
+  const { tramites, loading, error } = useTramites({ soloMisSectores: !isSuperUser });
   const [query, setQuery] = useState("");
   const [seleccion, setSeleccion] = useState(null);
   const [documentos, setDocumentos] = useState([]);

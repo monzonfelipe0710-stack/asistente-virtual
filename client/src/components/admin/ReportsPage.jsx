@@ -79,7 +79,7 @@ export default function ReportsPage() {
   }
 
   function exportar() {
-    const filas = data?.porTramite || [];
+    const filas = porTramite;
     downloadCsv(
       "reporte-consultas.csv",
       ["Trámite", "Sector", "Consultas", "Satisfacción"],
@@ -87,7 +87,7 @@ export default function ReportsPage() {
         fila.nombre || nombresTramites.get(fila.tramiteId) || "Sin trámite",
         fila.sector?.nombre || "",
         fila.cantidad,
-        fila.satisfaccion ?? "",
+        fila.satisfaccion != null ? `${fila.satisfaccion} %` : "",
       ])
     );
     addToast("Reporte exportado.", "success");
@@ -95,7 +95,16 @@ export default function ReportsPage() {
 
   const respuestas = data?.resumen?.respuestas || {};
   const aclaraciones = data?.resumen?.aclaraciones;
-  const porTramite = data?.porTramite || [];
+  // /metricas/por-tramite no trae la satisfacción: sale de las calificaciones por trámite (solo SU).
+  const satisfaccionPorTramite = new Map(
+    (data?.calificaciones?.porTramite || [])
+      .filter((fila) => fila.tramiteId != null && fila.satisfaccion != null)
+      .map((fila) => [fila.tramiteId, fila.satisfaccion])
+  );
+  const porTramite = (data?.porTramite || []).map((fila) => ({
+    ...fila,
+    satisfaccion: satisfaccionPorTramite.get(fila.tramiteId) ?? null,
+  }));
   const sinRespuesta = Array.isArray(data?.sinRespuesta) ? data.sinRespuesta : [];
   const quejasPorTramite = data?.calificaciones?.porTramite || [];
   const motivos = isSuperUser
@@ -104,6 +113,12 @@ export default function ReportsPage() {
   const maxConsultas = Math.max(1, ...porTramite.map((item) => item.cantidad || 0));
   const maxMotivo = Math.max(1, ...motivos.map((item) => item.cantidad || 0));
   const satisfaccion = data?.calificaciones?.satisfaccion;
+  // Con un trámite elegido, el resumen del servidor no se filtra: las respuestas salen de por-tramite,
+  // y las sin respuesta y las aclaraciones no tienen trámite.
+  const porUnTramite = isSuperUser && Boolean(filtros.tramiteId);
+  const respuestasDelTramite = porTramite.reduce((total, fila) => total + (fila.cantidad || 0), 0);
+  const SIN_TRAMITE = "No se asocian a un trámite";
+  const SOLO_ADMIN = "Disponible para el administrador";
 
   return (
     <div className="animate-fade-in">
@@ -146,25 +161,26 @@ export default function ReportsPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            <StatCard label="Respuestas" value={respuestas.total || 0} tone="brand" />
-            <StatCard label="Con trámite encontrado" value={respuestas.encontradas || 0} tone="ok" />
+            <StatCard label="Respuestas" value={porUnTramite ? respuestasDelTramite : respuestas.total || 0} tone="brand" />
+            <StatCard label="Con trámite encontrado" value={porUnTramite ? respuestasDelTramite : respuestas.encontradas || 0} tone="ok" />
             <StatCard
               label="Sin respuesta"
-              value={respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
+              value={porUnTramite ? "n/a" : respuestas.sinRespuesta ?? (isSuperUser ? 0 : "n/a")}
               tone="warn"
-              hint={respuestas.sinRespuesta == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+              hint={porUnTramite ? SIN_TRAMITE : respuestas.sinRespuesta == null && !isSuperUser ? SOLO_ADMIN : undefined}
             />
             <StatCard
               label="Aclaraciones"
-              value={aclaraciones ?? (isSuperUser ? 0 : "n/a")}
+              value={porUnTramite ? "n/a" : aclaraciones ?? (isSuperUser ? 0 : "n/a")}
               tone="muted"
-              hint={aclaraciones == null && !isSuperUser ? "Disponible para el superusuario" : undefined}
+              hint={porUnTramite ? SIN_TRAMITE : aclaraciones == null && !isSuperUser ? SOLO_ADMIN : undefined}
             />
             <StatCard
               label="Satisfacción"
-              value={isSuperUser ? satisfaccion ?? 0 : "n/a"}
+              value={isSuperUser ? satisfaccion ?? "—" : "n/a"}
+              suffix="%"
               tone="info"
-              hint={isSuperUser ? (satisfaccion != null ? `${satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
+              hint={isSuperUser ? (satisfaccion == null ? "Sin calificaciones" : undefined) : "No disponible para empleados"}
             />
           </div>
 
@@ -220,7 +236,7 @@ export default function ReportsPage() {
                         <td className="px-4 py-3 text-xs text-muted">{fila.sector?.nombre || "—"}</td>
                         <td className="px-4 py-3 text-xs text-muted">{fila.cantidad}</td>
                         <td className="px-4 py-3">
-                          <Badge tone={fila.satisfaccion >= 70 ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}>
+                          <Badge tone={!isSuperUser || fila.satisfaccion == null ? "bg-mist text-muted" : fila.satisfaccion >= 70 ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}>
                             {isSuperUser ? (fila.satisfaccion != null ? `${fila.satisfaccion} %` : "Sin datos") : "n/a"}
                           </Badge>
                         </td>
@@ -234,7 +250,9 @@ export default function ReportsPage() {
 
           <PanelCard title="Consultas sin respuesta" description="Preguntas que el asistente no pudo vincular con un trámite.">
             {!isSuperUser ? (
-              <p className="text-xs text-muted m-0">Disponible para el superusuario.</p>
+              <p className="text-xs text-muted m-0">Disponible para el administrador.</p>
+            ) : porUnTramite ? (
+              <p className="text-xs text-muted m-0">Las consultas sin respuesta no se asocian a un trámite: quitá el filtro de trámite para verlas.</p>
             ) : sinRespuesta.length === 0 ? (
               <EmptyState title="Todo respondido" description="No hay consultas sin respuesta en este período." />
             ) : (

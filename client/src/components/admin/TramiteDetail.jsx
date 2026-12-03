@@ -363,14 +363,17 @@ export default function TramiteDetail({
         <div className="px-5 sm:px-6 py-3.5 border-t border-line flex flex-wrap items-center justify-end gap-2 shrink-0 bg-paper">
           {puedeAprobar && (
             <>
-              <button
-                type="button"
-                onClick={() => onRechazar?.(tramite)}
-                disabled={trabajando || !tramite}
-                className="btn-ghost text-xs disabled:opacity-50"
-              >
-                {tramite?.publicado ? "Despublicar" : "Rechazar"}
-              </button>
+              {/* El backend no tiene rechazo: un pendiente ya está sin publicar. */}
+              {tramite?.publicado && (
+                <button
+                  type="button"
+                  onClick={() => onRechazar?.(tramite)}
+                  disabled={trabajando}
+                  className="btn-ghost text-xs disabled:opacity-50"
+                >
+                  Despublicar
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onAceptar?.(tramite)}

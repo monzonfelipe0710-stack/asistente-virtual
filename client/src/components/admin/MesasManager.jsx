@@ -297,7 +297,7 @@ export default function MesasManager() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <p className="text-xs text-muted m-0">
-            Podés actualizar horario, teléfono y correo de las mesas habilitadas de tu sector. El resto de la gestión corresponde al superusuario.
+            Podés actualizar horario, teléfono y correo de las mesas habilitadas de tu sector. El resto de la gestión corresponde al administrador.
           </p>
         </div>
       )}

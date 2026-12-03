@@ -45,7 +45,7 @@ const TONES = {
   muted: "bg-muted/10 text-muted",
 };
 
-export function StatCard({ label, value, icon, tone = "brand", hint, delay = 0 }) {
+export function StatCard({ label, value, icon, tone = "brand", hint, delay = 0, suffix = "" }) {
   return (
     <div
       className="card-interactive p-5 animate-list-item"
@@ -56,6 +56,7 @@ export function StatCard({ label, value, icon, tone = "brand", hint, delay = 0 }
           <p className="text-[11px] uppercase tracking-widest text-muted m-0 truncate">{label}</p>
           <p className="mt-2 text-3xl font-bold text-ink leading-none">
             {typeof value === "number" ? <CountUp value={value} /> : value}
+            {suffix && typeof value === "number" && <span className="text-xl font-semibold text-muted ml-1">{suffix}</span>}
           </p>
           {hint && <p className="text-xs text-faint mt-1.5 m-0">{hint}</p>}
         </div>

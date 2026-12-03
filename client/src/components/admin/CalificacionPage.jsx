@@ -35,6 +35,7 @@ export default function CalificacionPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exportando, setExportando] = useState(false);
   // Solo la respuesta del último pedido actualiza la pantalla.
   const ultimoPedido = useRef(0);
 
@@ -82,8 +83,30 @@ export default function CalificacionPage() {
     setPage(1);
   }
 
-  function exportar() {
-    const items = data?.items || [];
+  // La tabla pagina de a 10: el CSV pide todas las páginas (el backend acepta hasta 50 por pedido).
+  async function traerTodas() {
+    const POR_PAGINA = 50;
+    const base = { ...filtros, tramiteId: filtros.tramiteId || undefined, limit: POR_PAGINA };
+    const items = [];
+    for (let pagina = 1; ; pagina += 1) {
+      const respuesta = await listarCalificaciones({ ...base, page: pagina });
+      const lote = Array.isArray(respuesta?.items) ? respuesta.items : [];
+      items.push(...lote);
+      if (lote.length < POR_PAGINA || items.length >= (respuesta?.total ?? 0)) return items;
+    }
+  }
+
+  async function exportar() {
+    setExportando(true);
+    let items;
+    try {
+      items = await traerTodas();
+    } catch (err) {
+      addToast(apiErrorMessage(err), "error");
+      return;
+    } finally {
+      setExportando(false);
+    }
     const filas = items.map((item) => {
       const tramiteId = item.tramite?.id ?? item.tramiteId;
       const tramiteNombre = item.tramite?.nombre || nombresTramites.get(tramiteId) || "Sin trámite";
@@ -125,8 +148,8 @@ export default function CalificacionPage() {
           ? "Analizá cómo evalúan los ciudadanos las respuestas del asistente y detectá dónde hay que mejorar."
           : "Revisá las quejas recibidas en los trámites de tu sector."}
       >
-        <button type="button" onClick={exportar} className="btn-ghost text-xs" disabled={!data?.items?.length}>
-          Exportar CSV
+        <button type="button" onClick={exportar} className="btn-ghost text-xs" disabled={!data?.items?.length || exportando}>
+          {exportando ? "Exportando…" : "Exportar CSV"}
         </button>
       </PageHeader>
 
@@ -157,9 +180,10 @@ export default function CalificacionPage() {
         <StatCard label="No útiles" value={isSuperUser ? resumen.noUtiles || 0 : totalQuejas} tone="bad" />
         <StatCard
           label="Satisfacción"
-          value={isSuperUser ? resumen.satisfaccion ?? 0 : "n/a"}
+          value={isSuperUser ? resumen.satisfaccion ?? "—" : "n/a"}
+          suffix="%"
           tone="info"
-          hint={isSuperUser ? (resumen.satisfaccion != null ? `${resumen.satisfaccion} %` : "Sin datos") : "No disponible para empleados"}
+          hint={isSuperUser ? (resumen.satisfaccion == null ? "Sin calificaciones" : undefined) : "No disponible para empleados"}
         />
       </div>
 

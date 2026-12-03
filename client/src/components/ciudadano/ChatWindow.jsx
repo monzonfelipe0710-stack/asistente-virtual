@@ -759,9 +759,10 @@ export default function ChatWindow({ initialQuery = null }) {
       const firstName = user.name.split(" ")[0];
       const reminder = mem && mem.count > 0 ? buildReminder(mem, user.name) : null;
       if (reminder) {
-        finalText = reminder + " " + finalText.charAt(0).toLowerCase() + finalText.slice(1);
+        // Los dos prefijos terminan en punto: la respuesta sigue con su mayúscula (y sus siglas) intacta.
+        finalText = `${reminder} ${finalText}`;
       } else if (!/^(hola|buenas|buen)/i.test(finalText)) {
-        finalText = `Claro, ${firstName}. ` + finalText.charAt(0).toLowerCase() + finalText.slice(1);
+        finalText = `Claro, ${firstName}. ${finalText}`;
       }
     }
 
