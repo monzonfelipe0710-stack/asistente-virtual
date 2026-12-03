@@ -43,6 +43,7 @@ export default function CalificacionPage() {
   }, [tramites]);
 
   const cargar = useCallback(async () => {
+    setLoading(true);
     try {
       const parametros = {
         ...filtros,
@@ -68,13 +69,11 @@ export default function CalificacionPage() {
   }, [cargar]);
 
   function cambiarFiltro(clave, valor) {
-    setLoading(true);
     setFiltros((prev) => ({ ...prev, [clave]: valor }));
     setPage(1);
   }
 
   function limpiar() {
-    setLoading(true);
     setFiltros({ desde: "", hasta: "", tramiteId: "" });
     setPage(1);
   }
@@ -250,10 +249,7 @@ export default function CalificacionPage() {
             <Pagination
               currentPage={page}
               totalPages={totalPages}
-              onPageChange={(nuevaPagina) => {
-                setLoading(true);
-                setPage(nuevaPagina);
-              }}
+              onPageChange={setPage}
             />
           </>
         )}

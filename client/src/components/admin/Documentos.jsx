@@ -29,7 +29,7 @@ export default function Documentos() {
   const [query, setQuery] = useState("");
   const [seleccion, setSeleccion] = useState(null);
   const [documentos, setDocumentos] = useState([]);
-  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [loadingDocs, setLoadingDocs] = useState(true);
   const [docName, setDocName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [deleteDoc, setDeleteDoc] = useState(null);
@@ -47,7 +47,11 @@ export default function Documentos() {
   }, [tramites, query]);
 
   const cargarDocs = useCallback(async () => {
-    if (!tramiteId) return;
+    if (!tramiteId) {
+      setLoadingDocs(false);
+      return;
+    }
+    setLoadingDocs(true);
     try {
       const data = await listarDocumentos(tramiteId);
       setDocumentos(Array.isArray(data) ? data : []);
@@ -150,10 +154,7 @@ export default function Documentos() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSeleccion(item.id);
-                      setLoadingDocs(true);
-                    }}
+                    onClick={() => setSeleccion(item.id)}
                     className={`w-full text-left px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                       activo
                         ? "border-brand bg-brand/5"
