@@ -5,6 +5,7 @@ import { DonutChart, type Segment } from "@/components/admin/donut-chart";
 import { HBarRow } from "@/components/admin/h-bar-row";
 import { RankRow } from "@/components/admin/rank-row";
 import { Aparecer } from "@/components/ui/aparecer";
+import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { Radius, Spacing, Type, Weight } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
@@ -184,7 +185,7 @@ function BloqueUsuariosPorRol({
           label={r.label}
           value={r.count}
           max={maximo}
-          color={C.info}
+          color={C.accent}
           indice={i}
         />
       ))}
@@ -208,12 +209,12 @@ function BloqueDistribucionDeUsuarios({
         Distribución de usuarios
       </Text>
       <View style={[styles.splitBar, { backgroundColor: C.surface }]}>
-        <View style={{ width: `${porcentajeActivos}%`, backgroundColor: C.ok }} />
+        <View style={{ width: `${porcentajeActivos}%`, backgroundColor: C.accent }} />
         <View style={{ width: `${100 - porcentajeActivos}%`, backgroundColor: C.border }} />
       </View>
       <View style={styles.splitLegend}>
         <View style={styles.splitCell}>
-          <View style={[styles.legendDot, { backgroundColor: C.ok }]} />
+          <View style={[styles.legendDot, { backgroundColor: C.accent }]} />
           <View>
             <CountUp
               value={activos}
@@ -271,12 +272,27 @@ function BloqueConsultasSinRespuesta({ sinRespuesta }: { sinRespuesta: ConsultaS
       <Text style={[Type.cardTitle, { color: C.ink }]}>
         Consultas sin respuesta
       </Text>
-      {sinRespuesta.slice(0, 10).map((c, i) => (
-        <Aparecer key={c.id} indice={i} style={styles.consultaSin}>
-          <Text style={[Type.body, { color: C.ink }]}>{c.textoConsulta}</Text>
-          <Text style={[Type.meta, { color: C.ink2 }]}>{formatDate(c.fecha)}</Text>
-        </Aparecer>
-      ))}
+      {sinRespuesta.length > 0 && (
+        <View style={[styles.consultasSin, { backgroundColor: C.surface, borderColor: C.border }]}>
+          {sinRespuesta.slice(0, 10).map((c, i) => (
+            <Aparecer
+              key={c.id}
+              indice={i}
+              style={[styles.consultaSin, i > 0 ? { borderTopWidth: 1, borderTopColor: C.border } : null]}
+            >
+              <View style={[styles.consultaSinIcono, { backgroundColor: C.surface2 }]}>
+                <Icon name="chat" size={18} color={C.ink2} />
+              </View>
+              <View style={styles.consultaSinTexto}>
+                <Text style={[Type.body, { color: C.ink }]} numberOfLines={3}>
+                  {c.textoConsulta}
+                </Text>
+                <Text style={[Type.meta, { color: C.ink3 }]}>{formatDate(c.fecha)}</Text>
+              </View>
+            </Aparecer>
+          ))}
+        </View>
+      )}
       {sinRespuesta.length === 0 && (
         <Text style={[Type.meta, { color: C.ink2 }]}>No hay consultas sin respuesta.</Text>
       )}
@@ -313,7 +329,7 @@ export default function Reportes() {
 
   const tramitesAceptados = tramites.filter((t) => t.publicado).length;
   const tramiteSegments: Segment[] = [
-    { label: "Aceptados", value: tramitesAceptados, color: C.ok },
+    { label: "Aceptados", value: tramitesAceptados, color: C.accent },
     { label: "Rechazados", value: tramites.length - tramitesAceptados, color: C.bad },
   ];
 
@@ -379,9 +395,29 @@ const styles = StyleSheet.create({
   blockNext: {
     marginTop: Spacing[3],
   },
+  consultasSin: {
+    borderWidth: 1,
+    borderRadius: Radius["2xl"],
+    paddingHorizontal: Spacing[4],
+    marginTop: Spacing[2],
+  },
   consultaSin: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing[3],
+    paddingVertical: Spacing[3],
+  },
+  consultaSinIcono: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  consultaSinTexto: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
-    paddingVertical: Spacing[2],
   },
   splitBar: {
     flexDirection: "row",

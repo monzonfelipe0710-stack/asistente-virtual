@@ -18,7 +18,7 @@ export function RankRow({
   value: number;
 }) {
   const C = useColors();
-  const badgeFg = index < 3 ? C.warn : C.ink3;
+  const badgeFg = index < 3 ? C.accentText : C.ink3;
 
   return (
     <Aparecer indice={index} style={styles.rankRow}>

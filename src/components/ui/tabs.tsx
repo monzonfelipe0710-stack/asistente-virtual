@@ -62,10 +62,10 @@ export function Tabs<T extends string>({
         <Icon name="chevronDown" size={22} color={C.ink} />
       </Pressable>
 
-      <BottomSheet open={open} onClose={() => setOpen(false)}>
+      <BottomSheet open={open} onClose={() => setOpen(false)} contenidoHastaAbajo>
         <Text style={[Type.overline, styles.titulo, { color: C.ink2 }]}>Filtrar por</Text>
         <ListaDeLaHoja style={styles.lista} showsVerticalScrollIndicator={false}>
-          {items.map((t) => {
+          {items.map((t, indice) => {
             const elegida = t.id === value;
             return (
               <Pressable
@@ -75,7 +75,11 @@ export function Tabs<T extends string>({
                 accessibilityState={{ checked: elegida }}
                 style={({ pressed }) => [
                   styles.opcion,
-                  { borderBottomColor: C.border, opacity: pressed ? 0.6 : 1 },
+                  {
+                    borderBottomColor: C.border,
+                    borderBottomWidth: indice === items.length - 1 ? 0 : 1,
+                    opacity: pressed ? 0.6 : 1,
+                  },
                 ]}
               >
                 <Text

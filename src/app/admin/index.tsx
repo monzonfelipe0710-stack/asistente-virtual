@@ -123,9 +123,9 @@ export default function Resumen() {
     maxConsulta = topConsultados[0].cantidad;
   }
 
-  let detalleDeMasConsultados = "Tus sectores";
+  let detalleDeMasConsultados: string | undefined = "Tus sectores";
   if (metricasPendientes) detalleDeMasConsultados = "No disponible";
-  else if (esSuper) detalleDeMasConsultados = "Chat";
+  else if (esSuper) detalleDeMasConsultados = undefined;
 
   const sinRespuestaRecientes = metricasHook.sinRespuesta.slice(0, 6);
 

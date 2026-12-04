@@ -34,14 +34,15 @@ const COPY = {
   },
 };
 
-const OPCIONES_DE_GENERO = ["Masculino", "Femenino", "X"] as const;
+const OPCIONES_DE_GENERO = ["Masculino", "Femenino", "Otro", "Prefiero no decirlo"] as const;
 
 type OpcionDeGenero = (typeof OPCIONES_DE_GENERO)[number];
 
 const GENERO_PARA_API: Record<OpcionDeGenero, GeneroApi> = {
   Masculino: "M",
   Femenino: "F",
-  X: "X",
+  Otro: "X",
+  "Prefiero no decirlo": "X",
 };
 
 function CuentaCreada({ mensaje, onIngresar }: { mensaje: string; onIngresar: () => void }) {

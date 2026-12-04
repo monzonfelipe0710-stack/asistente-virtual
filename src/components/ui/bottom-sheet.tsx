@@ -32,6 +32,7 @@ const VELOCIDAD_PARA_CERRAR = 0.8;
 interface Arrastre {
   manejadores: GestureResponderHandlers;
   alDesplazar: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  rellenoDeLaLista: number;
 }
 
 const ArrastreDeLaHoja = createContext<Arrastre | undefined>(undefined);
@@ -44,10 +45,22 @@ export function useAlDesplazarEnLaHoja() {
   return useContext(ArrastreDeLaHoja)?.alDesplazar;
 }
 
+export function useRellenoDeLaLista() {
+  return useContext(ArrastreDeLaHoja)?.rellenoDeLaLista ?? 0;
+}
+
 // Lista para usar directo dentro de una hoja: avisa su desplazamiento para el arrastre.
 export function ListaDeLaHoja(props: ScrollViewProps) {
   const alDesplazar = useAlDesplazarEnLaHoja();
-  return <ScrollView scrollEventThrottle={16} onScroll={alDesplazar} {...props} />;
+  const relleno = useRellenoDeLaLista();
+  return (
+    <ScrollView
+      scrollEventThrottle={16}
+      onScroll={alDesplazar}
+      {...props}
+      contentContainerStyle={[props.contentContainerStyle, relleno > 0 ? { paddingBottom: relleno } : null]}
+    />
+  );
 }
 
 function useArrastrarParaCerrar(onClose: () => void, alturaDePantalla: number) {
@@ -113,10 +126,12 @@ export function BottomSheet({
   open,
   onClose,
   children,
+  contenidoHastaAbajo = false,
 }: {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  contenidoHastaAbajo?: boolean;
 }) {
   const C = useColors();
   const insets = useSafeAreaInsets();
@@ -128,7 +143,13 @@ export function BottomSheet({
     onClose,
     alturaDePantalla
   );
-  const arrastre = useMemo(() => ({ manejadores, alDesplazar }), [manejadores, alDesplazar]);
+  const rellenoInferior = alzar > 0 ? Spacing[3] : Math.max(insets.bottom, Spacing[5]) + Spacing[2];
+  const llegaAbajo = contenidoHastaAbajo && alzar === 0;
+  const rellenoDeLaLista = llegaAbajo ? rellenoInferior : 0;
+  const arrastre = useMemo(
+    () => ({ manejadores, alDesplazar, rellenoDeLaLista }),
+    [manejadores, alDesplazar, rellenoDeLaLista]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -170,7 +191,7 @@ export function BottomSheet({
             backgroundColor: C.canvas,
             bottom: alzar,
             maxHeight: alzar > 0 ? alturaDePantalla - alzar - insets.top - Spacing[4] : "93%",
-            paddingBottom: alzar > 0 ? Spacing[3] : Math.max(insets.bottom, Spacing[5]) + Spacing[2],
+            paddingBottom: llegaAbajo ? 0 : rellenoInferior,
             transform: [
               { translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [700, 0] }) },
               { translateY: desplazamiento },

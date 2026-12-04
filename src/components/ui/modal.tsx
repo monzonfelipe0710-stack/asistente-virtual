@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Text } from "./text";
 
-import { BottomSheet, useAlDesplazarEnLaHoja, useArrastreDeLaHoja } from "./bottom-sheet";
+import { BottomSheet, useAlDesplazarEnLaHoja, useArrastreDeLaHoja, useRellenoDeLaLista } from "./bottom-sheet";
 import { Icon, type IconName } from "./icon";
 import { ScrollConTeclado } from "./screen";
 import { Spacing, Type } from "@/constants/theme";
@@ -32,7 +32,7 @@ export function Modal({
   icono?: IconName;
 }) {
   return (
-    <BottomSheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={onClose} contenidoHastaAbajo={Children.toArray(footer).length === 0}>
       <Contenido
         title={title}
         onClose={onClose}
@@ -65,6 +65,7 @@ function Contenido({
   const actions = Children.toArray(footer);
   const arrastre = useArrastreDeLaHoja();
   const alDesplazar = useAlDesplazarEnLaHoja();
+  const relleno = useRellenoDeLaLista();
 
   return (
     <KeyboardAvoidingView
@@ -97,7 +98,7 @@ function Contenido({
         conEspacio={false}
         onScroll={alDesplazar}
         style={styles.flexShrink}
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, relleno > 0 ? { paddingBottom: relleno } : null]}
       >
         {children}
       </ScrollConTeclado>

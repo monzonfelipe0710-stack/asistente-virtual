@@ -10,6 +10,7 @@ import { Spacing, Type } from "@/constants/theme";
 import { useSesionActual } from "@/hooks/use-sesion";
 import { useColors } from "@/hooks/use-colors";
 import { useCuentas } from "@/hooks/use-cuentas";
+import { usePagination } from "@/hooks/use-pagination";
 import { rolesDePersonal } from "@/constants/permisos";
 import type { AuthRole, AuthUser } from "@/types/auth";
 import { formatDate } from "@/utils/date";
@@ -32,6 +33,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { PageHeader } from "@/components/ui/page-header";
+import { Pagination } from "@/components/ui/pagination";
 
 type FiltroDeRol = "todos" | AuthRole;
 
@@ -82,9 +84,11 @@ function armarMensajeDeSuspension(user: AuthUser, esMiCuenta: boolean, suspendid
 const FilaDeUsuario = memo(function FilaDeUsuario({
   user,
   onPress,
+  ultima,
 }: {
   user: AuthUser;
   onPress: (user: AuthUser) => void;
+  ultima: boolean;
 }) {
   const C = useColors();
   const estado = obtenerEstado(user);
@@ -95,7 +99,7 @@ const FilaDeUsuario = memo(function FilaDeUsuario({
     <Row
       onPress={() => onPress(user)}
       accessibilityLabel={`Ver ${user.name}`}
-      style={{ paddingVertical: 14 }}
+      style={{ paddingVertical: 14, borderBottomWidth: ultima ? 0 : 1 }}
     >
       <View style={styles.line}>
         <View style={{ opacity: active ? 1 : 0.5 }}>
@@ -201,6 +205,18 @@ export default function UserTable() {
     return filtrarCuentas(cuentas, search, roleFilter);
   }, [cuentas, search, roleFilter]);
 
+  const { page, totalPages, paginatedItems, setPage } = usePagination(filtered, 10);
+
+  const cambiarBusqueda = (valor: string) => {
+    setSearch(valor);
+    setPage(1);
+  };
+
+  const cambiarFiltroDeRol = (valor: FiltroDeRol) => {
+    setRoleFilter(valor);
+    setPage(1);
+  };
+
   const itemsDeTabs = useMemo(() => armarItemsDeTabs(cuentas), [cuentas]);
 
   const cargarSectores = useCallback((cuenta: AuthUser) => {
@@ -266,7 +282,7 @@ export default function UserTable() {
 
       <SearchInput
         value={search}
-        onChangeText={setSearch}
+        onChangeText={cambiarBusqueda}
         placeholder="Buscar por nombre o correo"
         autoCapitalize="none"
       />
@@ -275,7 +291,7 @@ export default function UserTable() {
         <Tabs
           items={itemsDeTabs}
           value={roleFilter}
-          onChange={setRoleFilter}
+          onChange={cambiarFiltroDeRol}
         />
       </View>
 
@@ -284,13 +300,15 @@ export default function UserTable() {
       )}
 
       <View>
-        {filtered.map((user, i) => (
+        {paginatedItems.map((user, i) => (
           <Aparecer key={user.id} indice={i}>
-            <FilaDeUsuario user={user} onPress={abrirDetalle} />
+            <FilaDeUsuario user={user} onPress={abrirDetalle} ultima={i === paginatedItems.length - 1} />
           </Aparecer>
         ))}
 
         {!cargando && filtered.length === 0 && <EmptyState title="Sin resultados." />}
+
+        {!cargando && <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
       </View>
 
       <Modal

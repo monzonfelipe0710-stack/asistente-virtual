@@ -78,7 +78,7 @@ export function Select<T extends string>({
         <Icon name="chevronDown" size={22} color={C.ink} />
       </Pressable>
 
-      <BottomSheet open={open} onClose={cerrar}>
+      <BottomSheet open={open} onClose={cerrar} contenidoHastaAbajo>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.contenido}
@@ -113,7 +113,11 @@ export function Select<T extends string>({
                   accessibilityState={{ selected }}
                   style={({ pressed }) => [
                     styles.option,
-                    { borderBottomColor: C.border, opacity: pressed ? 0.6 : 1 },
+                    {
+                      borderBottomColor: C.border,
+                      borderBottomWidth: indice === visibles.length - 1 ? 0 : 1,
+                      opacity: pressed ? 0.6 : 1,
+                    },
                   ]}
                 >
                   <Text
