@@ -327,17 +327,13 @@ function ChatWindowBase() {
         />
       ) : (
         <Animated.View
-          style={[
-            styles.lista,
-            { paddingTop: arriba },
-            estiloDeLaBienvenida,
-          ]}
+          style={[styles.lista, estiloDeLaBienvenida]}
         >
           {/* Si la bienvenida no entra (pantalla chica o letra grande del sistema), se desplaza en
               lugar de desbordarse sobre el encabezado y las sugerencias. Si entra, no cambia nada. */}
           <ScrollView
             style={styles.lista}
-            contentContainerStyle={styles.crecer}
+            contentContainerStyle={[styles.crecer, { paddingTop: arriba }]}
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
