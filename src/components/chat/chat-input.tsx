@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
@@ -21,6 +21,7 @@ function ChatInputBase({
   const C = useColors();
   const [texto, setTexto] = useState("");
   const [enfocado, setEnfocado] = useState(false);
+  const ignorarCambios = useRef(false);
   const hayTexto = texto.trim().length > 0;
   const puedeEnviar = hayTexto && !disabled;
 
@@ -31,6 +32,7 @@ function ChatInputBase({
 
   function enviar() {
     if (!puedeEnviar) return;
+    ignorarCambios.current = true;
     onSend(texto.trim());
     setTexto("");
     vibrarSuave();
@@ -53,8 +55,12 @@ function ChatInputBase({
           nativeID="campo-del-chat"
           style={[styles.campo, { color: C.ink }]}
           value={texto}
-          onChangeText={setTexto}
+          onChangeText={(valor) => {
+            if (ignorarCambios.current) return;
+            setTexto(valor);
+          }}
           onFocus={() => {
+            ignorarCambios.current = false;
             setEnfocado(true);
             onFocusChange?.(true);
           }}

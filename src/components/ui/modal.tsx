@@ -20,7 +20,7 @@ export function Modal({
   onClose,
   children,
   footer,
-  lineasDelTitulo,
+  tituloChico,
   icono,
 }: {
   open: boolean;
@@ -28,8 +28,7 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  // Para títulos que pueden ser muy largos: los corta con "…" después de estas líneas.
-  lineasDelTitulo?: number;
+  tituloChico?: boolean;
   icono?: IconName;
 }) {
   return (
@@ -38,7 +37,7 @@ export function Modal({
         title={title}
         onClose={onClose}
         footer={footer}
-        lineasDelTitulo={lineasDelTitulo}
+        tituloChico={tituloChico}
         icono={icono}
       >
         {children}
@@ -52,14 +51,14 @@ function Contenido({
   onClose,
   children,
   footer,
-  lineasDelTitulo,
+  tituloChico,
   icono,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  lineasDelTitulo?: number;
+  tituloChico?: boolean;
   icono?: IconName;
 }) {
   const C = useColors();
@@ -79,9 +78,8 @@ function Contenido({
           </View>
         )}
         <Text
-          style={[Type.sheetTitle, styles.tituloTexto, { color: C.ink }]}
+          style={[tituloChico ? Type.cardTitle : Type.sheetTitle, styles.tituloTexto, { color: C.ink }]}
           accessibilityRole="header"
-          numberOfLines={lineasDelTitulo}
         >
           {title}
         </Text>

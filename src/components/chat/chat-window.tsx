@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -23,7 +24,7 @@ import { Icon } from "@/components/ui/icon";
 import { Plegable } from "@/components/ui/plegable";
 import { Text } from "@/components/ui/text";
 import { Motion, Radius, Size, Spacing, Type } from "@/constants/theme";
-import { useConversacion } from "@/hooks/use-contexto-de-chat";
+import { useChatActivo } from "@/hooks/use-contexto-de-chat";
 import { useColors } from "@/hooks/use-colors";
 import type { ChatMessage } from "@/types/chat";
 import { useChat } from "@/hooks/use-chat";
@@ -111,7 +112,8 @@ function ChatWindowBase() {
   const insets = useSafeAreaInsets();
   const alturaDelTeclado = useKeyboardHeight();
   const reducirAnimaciones = useReducirAnimaciones();
-  const { activa, obtener, guardar } = useConversacion();
+  const enfocada = useIsFocused();
+  const { activa, obtener, guardar } = useChatActivo();
   const [inicial] = useState(() => {
     const conversacion = obtener(activa);
     if (conversacion === undefined) {
@@ -137,6 +139,8 @@ function ChatWindowBase() {
   const [altoDeLaBarra, setAltoDeLaBarra] = useState(Size.composer + 8);
   const [altoDeLaLista, setAltoDeLaLista] = useState(0);
   const [altoDelPie, setAltoDelPie] = useState(0);
+  const alturasMedidas = useRef<Record<number, number>>({});
+  const idFijadoActual = useRef<number | null>(null);
   const [alturas, setAlturas] = useState<Record<number, number>>({});
   const [idFijado, setIdFijado] = useState<number | null>(null);
   const listRef = useRef<FlatList>(null);
@@ -214,6 +218,8 @@ function ChatWindowBase() {
   useEffect(() => {
     if (ultimoTipo !== "user" || ultimoId === undefined) return;
     if (ultimoId <= idMaximoInicial.current) return;
+    idFijadoActual.current = ultimoId;
+    setAlturas(alturasMedidas.current);
     setIdFijado(ultimoId);
   }, [ultimoId, ultimoTipo]);
 
@@ -245,12 +251,11 @@ function ChatWindowBase() {
   }, []);
 
   const alMedir = useCallback((id: number, alto: number) => {
-    setAlturas((anteriores) => {
-      if (anteriores[id] === alto) {
-        return anteriores;
-      }
-      return { ...anteriores, [id]: alto };
-    });
+    if (alturasMedidas.current[id] === alto) return;
+    alturasMedidas.current = { ...alturasMedidas.current, [id]: alto };
+    if (idFijadoActual.current !== null) {
+      setAlturas(alturasMedidas.current);
+    }
   }, []);
 
   const alFallarElScroll = useCallback(
@@ -339,7 +344,7 @@ function ChatWindowBase() {
           >
             <Pressable style={styles.crecer} onPress={Keyboard.dismiss} accessible={false}>
               <View style={styles.bienvenida}>
-                <ChatBotAvatar size={56} />
+                <ChatBotAvatar size={56} pausado={!enfocada} />
                 <Text style={[Type.pageTitle, styles.pregunta, { color: C.ink }]}>¿En qué te ayudo hoy?</Text>
                 <Plegable abierto={!escribiendo}>
                   <Text style={[Type.lead, styles.bajada, { color: C.ink2 }]}>

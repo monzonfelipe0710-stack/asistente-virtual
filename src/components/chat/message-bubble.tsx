@@ -1,12 +1,14 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Markdown, { MarkdownIt } from "react-native-markdown-display";
+import { MarkdownIt } from "react-native-markdown-display";
 
 import { Text, useEscalaDeTexto } from "@/components/ui/text";
 import { Fonts, Radius, Spacing } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import type { ChatMessage } from "@/types/chat";
+import { bloquesDeMarkdown } from "@/utils/bloques-de-markdown";
 import { AccionesDeRespuesta } from "./acciones-de-respuesta";
+import { BloqueDeMarkdown } from "./bloque-de-markdown";
 import { useLetraLegible, useReducirAnimaciones } from "@/hooks/use-ajustes";
 
 // Cada paso vuelve a interpretar el Markdown y re-mide la burbuja (y con ella la lista): 50 pasos
@@ -118,6 +120,7 @@ function MessageBubbleBase({
     visibles = letras;
   }
   const markdown = cerrarNegritaAbierta(message.text.slice(0, visibles));
+  const bloques = useMemo(() => bloquesDeMarkdown(markdown, INTERPRETE_MARKDOWN), [markdown]);
   const mostrarAcciones = acciones !== undefined && visibles >= total;
 
   if (message.type === "user") {
@@ -133,15 +136,17 @@ function MessageBubbleBase({
   return (
     <View style={styles.filaAsistente}>
       <View style={styles.markdown} accessible accessibilityLabel={message.text}>
-        <Markdown
-          rules={REGLAS_MARKDOWN}
-          markdownit={INTERPRETE_MARKDOWN}
-          {...PROPS_FIJAS_SIN_TIPO}
-          onLinkPress={esEnlaceWeb}
-          style={estiloMarkdown}
-        >
-          {markdown}
-        </Markdown>
+        {bloques.map((bloque, indice) => (
+          <BloqueDeMarkdown
+            key={indice}
+            texto={bloque}
+            reglas={REGLAS_MARKDOWN}
+            interprete={INTERPRETE_MARKDOWN}
+            propsFijas={PROPS_FIJAS_SIN_TIPO}
+            alPresionarEnlace={esEnlaceWeb}
+            estilo={estiloMarkdown}
+          />
+        ))}
       </View>
       {mostrarAcciones && (
         <AccionesDeRespuesta

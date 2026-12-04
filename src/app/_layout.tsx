@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { AreasSegurasDelMarco } from "@/components/ui/areas-seguras-del-marco";
@@ -27,6 +28,9 @@ function usePrepararApp() {
   useEffect(() => {
     if (listo) {
       SplashScreen.hideAsync().catch(() => {});
+      if (Platform.OS === "web") {
+        document.documentElement.classList.add("app-lista");
+      }
     }
   }, [listo]);
 

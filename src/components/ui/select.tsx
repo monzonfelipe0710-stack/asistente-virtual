@@ -103,11 +103,11 @@ export function Select<T extends string>({
             {visibles.length === 0 && (
               <Text style={[Type.meta, styles.sinResultados, { color: C.ink2 }]}>{textoSinResultados}</Text>
             )}
-            {visibles.map((option) => {
+            {visibles.map((option, indice) => {
               const selected = option === value;
               return (
                 <Pressable
-                  key={option}
+                  key={`${indice}-${option}`}
                   onPress={() => choose(option)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}

@@ -1,4 +1,4 @@
-import { useConversacion } from "@/hooks/use-contexto-de-chat";
+import { useChatActivo, useListaDeChats } from "@/hooks/use-contexto-de-chat";
 import type {
   EdicionDeConversaciones,
   ListaDeConversaciones,
@@ -6,13 +6,13 @@ import type {
 } from "@/types/chat";
 
 export function useListaDeConversaciones(): ListaDeConversaciones {
-  return useConversacion();
+  return useListaDeChats();
 }
 
 export function useNavegacionDeChats(): NavegacionDeChats {
-  return useConversacion();
+  return useChatActivo();
 }
 
 export function useEdicionDeConversaciones(): EdicionDeConversaciones {
-  return useConversacion();
+  return useChatActivo();
 }

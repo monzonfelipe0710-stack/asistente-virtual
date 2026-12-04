@@ -23,9 +23,6 @@ import { EditarDocumentoModal } from "./editar-documento-modal";
 import { EditarMesaModal } from "./editar-mesa-modal";
 import { ListaDeDocumentos } from "./lista-de-documentos";
 
-// Más o menos lo que entra en 2 líneas del título: si es más largo, se repite completo en el contenido.
-const LARGO_DEL_TITULO = 45;
-
 function detalleDeRequisito(requisito: TramiteDetalleApi["requisitos"][number]) {
   let texto = "Sin indicación de dónde conseguirlo";
   if (requisito.dondeSeConsigue) {
@@ -178,7 +175,7 @@ export function TramiteDetalle({
       <Modal
         open={borrandoDocumento === null && editando === null && editandoMesa === null}
         title={tramite?.nombre ?? "Trámite"}
-        lineasDelTitulo={2}
+        tituloChico
         onClose={onClose}
         footer={armarPie()}
       >
@@ -187,9 +184,6 @@ export function TramiteDetalle({
 
         {tramite !== null && (
           <>
-            {tramite.nombre.length > LARGO_DEL_TITULO && (
-              <Text style={[Type.bodyStrong, { color: C.ink }]}>{tramite.nombre}</Text>
-            )}
             <View style={styles.etiquetas}>
               <Badge label={tramite.publicado ? "Aceptado" : "Sin aceptar"} tone={tramite.publicado ? "ok" : "muted"} />
               <Badge label={tramite.sector.nombre} tone="brand" />

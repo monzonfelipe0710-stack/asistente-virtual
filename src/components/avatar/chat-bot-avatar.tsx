@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -146,9 +146,14 @@ function buildTransform(
 interface Props {
   size?: number;
   static?: boolean;
+  pausado?: boolean;
 }
 
-export function ChatBotAvatar({ size = 44, static: isStatic = false }: Props) {
+export function ChatBotAvatar({
+  size = 44,
+  static: isStatic = false,
+  pausado = false,
+}: Props) {
   const C = useColors();
   const bodyColor = C.bot;
   const eyeColor = C.botEye;
@@ -164,6 +169,9 @@ export function ChatBotAvatar({ size = 44, static: isStatic = false }: Props) {
   const clockRef = useRef(0);
   const reactionRef = useRef<BotReaction>("idle");
   const drawRef = useRef<(() => void) | null>(null);
+  const pausadoRef = useRef(pausado);
+  const iniciarBucleRef = useRef<(() => void) | null>(null);
+  const detenerBucleRef = useRef<(() => void) | null>(null);
 
   const [rx] = useState(() => new Animated.Value(0));
 
@@ -232,20 +240,32 @@ export function ChatBotAvatar({ size = 44, static: isStatic = false }: Props) {
     };
     const stop = () => cancelAnimationFrame(raf);
 
-    start();
+    iniciarBucleRef.current = start;
+    detenerBucleRef.current = stop;
+
+    if (!pausadoRef.current) start();
 
     const appSub = AppState.addEventListener("change", (state) => {
-      if (state === "active") start();
-      else stop();
+      if (state === "active") {
+        if (!pausadoRef.current) start();
+      } else stop();
     });
 
     return () => {
       stop();
       appSub.remove();
+      iniciarBucleRef.current = null;
+      detenerBucleRef.current = null;
       engineRef.current = null;
       drawRef.current = null;
     };
   }, [isStatic, reduceMotion]);
+
+  useEffect(() => {
+    pausadoRef.current = pausado;
+    if (pausado) detenerBucleRef.current?.();
+    else iniciarBucleRef.current?.();
+  }, [pausado]);
 
   useEffect(() => {
     const eff = autoReaction ?? "idle";
@@ -302,7 +322,10 @@ export function ChatBotAvatar({ size = 44, static: isStatic = false }: Props) {
     };
   }, [isStatic, reduceMotion]);
 
-  const transform = buildTransform(rxKind, rx, size);
+  const transform = useMemo(
+    () => buildTransform(rxKind, rx, size),
+    [rxKind, rx, size]
+  );
 
   const blinkOnTap = () => {
     engineRef.current?.forceBlink(clockRef.current);

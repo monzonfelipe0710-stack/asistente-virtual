@@ -13,8 +13,9 @@ export interface Segment {
   color: string;
 }
 
-const SIZE = 190;
-const THICKNESS = 26;
+const SIZE = 224;
+const THICKNESS = 22;
+const SEPARACION = 4;
 
 export function DonutChart({ segments }: { segments: Segment[] }) {
   const C = useColors();
@@ -24,7 +25,7 @@ export function DonutChart({ segments }: { segments: Segment[] }) {
   for (const segment of segments) {
     total = total + segment.value;
   }
-  const r = 62;
+  const r = 92;
   const circumference = 2 * Math.PI * r;
 
   let activeSeg: Segment | null = null;
@@ -37,6 +38,17 @@ export function DonutChart({ segments }: { segments: Segment[] }) {
     activePct = Math.round((activeSeg.value / total) * 100);
   }
 
+  let segmentosConValor = 0;
+  for (const segment of segments) {
+    if (segment.value > 0) {
+      segmentosConValor = segmentosConValor + 1;
+    }
+  }
+  let separacion = 0;
+  if (segmentosConValor > 1) {
+    separacion = SEPARACION;
+  }
+
   const arcs: { seg: Segment; index: number; len: number; offset: number }[] = [];
   if (total > 0) {
     let recorrido = 0;
@@ -45,7 +57,7 @@ export function DonutChart({ segments }: { segments: Segment[] }) {
       const fraccion = seg.value / total;
       let len = 0;
       if (seg.value) {
-        len = Math.max(fraccion * circumference - 5, 3);
+        len = Math.max(fraccion * circumference - separacion, 3);
       }
       if (len > 0) {
         arcs.push({ seg, index, len, offset: -recorrido });
@@ -75,7 +87,6 @@ export function DonutChart({ segments }: { segments: Segment[] }) {
                 r={r}
                 fill="none"
                 stroke={arc.seg.color}
-                strokeLinecap="round"
                 strokeWidth={active === arc.index ? THICKNESS + 6 : THICKNESS}
                 strokeDasharray={`${arc.len} ${circumference - arc.len}`}
                 strokeDashoffset={arc.offset}
@@ -103,9 +114,8 @@ export function DonutChart({ segments }: { segments: Segment[] }) {
             <>
               <CountUp value={total} style={[styles.donutBig, { color: C.ink }]} />
               <View style={[styles.donutRule, { backgroundColor: C.border }]} />
-              <Text style={[styles.donutHint, { color: C.ink2 }]}>
-                expedientes en total
-              </Text>
+              <Text style={[styles.donutHint, { color: C.ink2 }]}>expedientes</Text>
+              <Text style={[styles.donutHint, styles.donutHintContinuacion, { color: C.ink2 }]}>en total</Text>
             </>
           )}
         </View>
@@ -136,7 +146,7 @@ const styles = StyleSheet.create({
   donutCenter: {
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: Spacing[10],
+    paddingHorizontal: Spacing[8],
   },
   donutBig: {
     fontSize: 30,
@@ -158,6 +168,9 @@ const styles = StyleSheet.create({
     ...Type.meta,
     marginTop: 2,
     textAlign: "center",
+  },
+  donutHintContinuacion: {
+    marginTop: 0,
   },
   legend: {
     flexDirection: "row",

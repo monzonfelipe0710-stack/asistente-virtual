@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { Aparecer } from "@/components/ui/aparecer";
@@ -8,7 +9,7 @@ import { Spacing, Type } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import type { OpinionVista } from "@/types/calificaciones";
 
-export function Opinion({
+export const Opinion = memo(function Opinion({
   opinion,
   abierta,
   indice,
@@ -17,7 +18,7 @@ export function Opinion({
   opinion: OpinionVista;
   abierta: boolean;
   indice: number;
-  onAlternar: () => void;
+  onAlternar: (id: number) => void;
 }) {
   const C = useColors();
   const tieneRespuesta = opinion.respuesta !== "";
@@ -39,7 +40,7 @@ export function Opinion({
       {tieneRespuesta && (
         <>
           <Pressable
-            onPress={onAlternar}
+            onPress={() => onAlternar(opinion.id)}
             accessibilityRole="button"
             accessibilityState={{ expanded: abierta }}
             style={styles.verRespuesta}
@@ -61,7 +62,7 @@ export function Opinion({
       )}
     </Aparecer>
   );
-}
+});
 
 const styles = StyleSheet.create({
   opinion: {

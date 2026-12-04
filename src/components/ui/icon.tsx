@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Svg, { Path } from "react-native-svg";
 
 import { RUTAS_DE_ICONOS } from "@/constants/rutas-de-iconos";
@@ -5,7 +6,7 @@ import type { IconName } from "@/types/icono";
 
 export type { IconName };
 
-export function Icon({
+function IconoSvg({
   name,
   size = 20,
   color,
@@ -27,3 +28,5 @@ export function Icon({
     </Svg>
   );
 }
+
+export const Icon = memo(IconoSvg);

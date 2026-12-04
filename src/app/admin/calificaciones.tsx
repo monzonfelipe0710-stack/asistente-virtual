@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type ViewInstance } from "react-native";
 
 import { Desglose } from "@/components/admin/desglose";
@@ -77,16 +77,22 @@ export default function Calificaciones() {
     pedirDeNuevo({ desde: "", hasta: "", tramiteId: null, calificacion: null, page: 1 });
   }
 
-  function alternarRespuesta(id: number) {
-    if (abiertas.includes(id)) {
-      setAbiertas(abiertas.filter((abiertaId) => abiertaId !== id));
-    } else {
-      setAbiertas([...abiertas, id]);
-    }
-  }
+  const alternarRespuesta = useCallback((id: number) => {
+    setAbiertas((anteriores) => {
+      if (anteriores.includes(id)) {
+        return anteriores.filter((abiertaId) => abiertaId !== id);
+      }
+      return [...anteriores, id];
+    });
+  }, []);
 
   const resumen = reporte?.resumen;
-  const { total, paginas, motivos, topicos, satisfaccion } = resumirReporte(reporte);
+  const resumenDelReporte = useMemo(() => resumirReporte(reporte), [reporte]);
+  const { total, paginas, motivos, topicos, satisfaccion } = resumenDelReporte;
+  const opinionesVista = useMemo(() => {
+    if (reporte === null) return [];
+    return reporte.items.map((item) => armarOpinion(item, esSuper));
+  }, [reporte, esSuper]);
 
   function cifra(valor: number | undefined) {
     if (cargando || valor === undefined) return "—";
@@ -274,18 +280,18 @@ export default function Calificaciones() {
               <Text style={[Type.cardTitle, { color: C.ink, flexShrink: 1 }]}>Opiniones de la ciudadanía</Text>
             </View>
 
-            {reporte.items.length === 0 ? (
+            {opinionesVista.length === 0 ? (
               <Text style={[Type.meta, styles.sinResultados, { color: C.ink3 }]}>
                 No hay calificaciones para los filtros seleccionados.
               </Text>
             ) : (
-              reporte.items.map((item, i) => (
+              opinionesVista.map((opinion, i) => (
                 <Opinion
-                  key={item.id}
-                  opinion={armarOpinion(item, esSuper)}
-                  abierta={abiertas.includes(item.id)}
+                  key={opinion.id}
+                  opinion={opinion}
+                  abierta={abiertas.includes(opinion.id)}
                   indice={i}
-                  onAlternar={() => alternarRespuesta(item.id)}
+                  onAlternar={alternarRespuesta}
                 />
               ))
             )}

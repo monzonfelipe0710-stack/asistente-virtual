@@ -5,7 +5,8 @@ import { ChatsConOpciones } from "./chats-con-opciones";
 import { cerrarMenu } from "./menu-lateral";
 import { Text } from "@/components/ui/text";
 import { Radius, Spacing, Type, Weight } from "@/constants/theme";
-import { useConversacion } from "@/hooks/use-contexto-de-chat";
+import { useChatActivo } from "@/hooks/use-contexto-de-chat";
+import { useListaDeConversaciones } from "@/hooks/use-conversaciones";
 import type { Conversacion } from "@/types/chat";
 import { useColors } from "@/hooks/use-colors";
 
@@ -20,7 +21,8 @@ function chatsDelMenu(conversaciones: Conversacion[]) {
 
 export function ListaDeChats({ drawer }: { drawer: DrawerContentComponentProps }) {
   const C = useColors();
-  const { conversaciones, activa, abrir } = useConversacion();
+  const { conversaciones } = useListaDeConversaciones();
+  const { activa, abrir } = useChatActivo();
   const enElChat = drawer.state.routes[drawer.state.index].name === "index";
   const visibles = chatsDelMenu(conversaciones);
   const hayMas = conversaciones.length > visibles.length;

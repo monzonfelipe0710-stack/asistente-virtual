@@ -22,6 +22,9 @@ export interface Conversacion {
 
 export interface ListaDeConversaciones {
   conversaciones: Conversacion[];
+}
+
+export interface ConversacionActiva {
   activa: string;
 }
 
@@ -41,8 +44,10 @@ export interface PersistenciaDeChat {
   obtener: (id: string) => Conversacion | undefined;
 }
 
-export interface ChatValue
-  extends ListaDeConversaciones,
+export interface ChatActivo
+  extends ConversacionActiva,
     NavegacionDeChats,
     EdicionDeConversaciones,
     PersistenciaDeChat {}
+
+export interface ChatValue extends ListaDeConversaciones, ChatActivo {}

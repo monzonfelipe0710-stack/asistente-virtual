@@ -6,7 +6,7 @@ import { ChatWindow } from "@/components/chat/chat-window";
 import { Encabezado } from "@/components/menu/encabezado";
 import { Desvanecido } from "@/components/ui/desvanecido";
 import { Size, Spacing } from "@/constants/theme";
-import { useListaDeConversaciones } from "@/hooks/use-conversaciones";
+import { useChatActivo } from "@/hooks/use-contexto-de-chat";
 import { useColors } from "@/hooks/use-colors";
 
 export default function Asistente() {
@@ -14,7 +14,7 @@ export default function Asistente() {
   const insets = useSafeAreaInsets();
   const altoDelDesvanecido = insets.top + Size.header + Spacing[4];
 
-  const { activa } = useListaDeConversaciones();
+  const { activa } = useChatActivo();
 
   return (
     <View style={[styles.pantalla, { backgroundColor: C.canvas }]}>

@@ -6,7 +6,8 @@ import { Spacing } from "@/constants/theme";
 import { PageHeader } from "@/components/ui/page-header";
 import { Screen } from "@/components/ui/screen";
 import { SearchInput } from "@/components/ui/search-input";
-import { useConversacion } from "@/hooks/use-contexto-de-chat";
+import { useChatActivo } from "@/hooks/use-contexto-de-chat";
+import { useListaDeConversaciones } from "@/hooks/use-conversaciones";
 import type { Conversacion } from "@/types/chat";
 import { ChatsConOpciones } from "@/components/menu/chats-con-opciones";
 import { PantallaConEncabezadoFlotante } from "@/components/menu/encabezado";
@@ -27,7 +28,8 @@ function filtrarPorNombre(conversaciones: Conversacion[], busqueda: string) {
 
 export default function Chats() {
   const router = useRouter();
-  const { conversaciones, abrir } = useConversacion();
+  const { conversaciones } = useListaDeConversaciones();
+  const { abrir } = useChatActivo();
   const [busqueda, setBusqueda] = useState("");
 
   const filtradas = useMemo(() => filtrarPorNombre(conversaciones, busqueda), [conversaciones, busqueda]);

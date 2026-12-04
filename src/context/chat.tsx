@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { ContextoDeChat } from "@/hooks/use-contexto-de-chat";
+import { ContextoDeChatActivo, ContextoDeListaDeChats } from "@/hooks/use-contexto-de-chat";
 import { useAuth } from "@/hooks/use-contexto-de-auth";
 import { repositorioDeConversaciones } from "@/services/composicion";
 import type { ChatMessage, Conversacion } from "@/types/chat";
@@ -125,10 +125,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return ultimas.current.find((conversacion) => conversacion.id === id);
   }, []);
 
-  const value = useMemo(
-    () => ({ conversaciones, activa, nuevoChat, abrir, eliminar, renombrar, alternarFijada, guardar, obtener }),
-    [conversaciones, activa, nuevoChat, abrir, eliminar, renombrar, alternarFijada, guardar, obtener]
+  const valorActivo = useMemo(
+    () => ({ activa, nuevoChat, abrir, eliminar, renombrar, alternarFijada, guardar, obtener }),
+    [activa, nuevoChat, abrir, eliminar, renombrar, alternarFijada, guardar, obtener]
   );
+  const valorLista = useMemo(() => ({ conversaciones }), [conversaciones]);
 
-  return <ContextoDeChat.Provider value={value}>{children}</ContextoDeChat.Provider>;
+  return (
+    <ContextoDeChatActivo.Provider value={valorActivo}>
+      <ContextoDeListaDeChats.Provider value={valorLista}>{children}</ContextoDeListaDeChats.Provider>
+    </ContextoDeChatActivo.Provider>
+  );
 }

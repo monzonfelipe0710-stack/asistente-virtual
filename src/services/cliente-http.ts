@@ -1,5 +1,5 @@
 import { API_URL, TIMEOUT_MS } from "@/constants/api";
-import { limpiarNombres } from "@/utils/nombres";
+import { limpiarNombresEnArbol } from "@/utils/nombres";
 import { armarCuerpo, armarEncabezados } from "@/utils/pedido-http";
 import { Sujeto } from "@/utils/sujeto";
 import { ErrorDelServidor } from "./error-del-servidor";
@@ -79,7 +79,7 @@ export class ClienteHttp extends Sujeto<void> implements Transporte, SesionHttp 
   private async leerRespuesta<T>(res: Response, tokenUsado: string | null): Promise<T> {
     let datos: { error?: string } | null = null;
     try {
-      datos = JSON.parse(await res.text(), limpiarNombres);
+      datos = limpiarNombresEnArbol(JSON.parse(await res.text())) as { error?: string } | null;
     } catch {
       datos = null;
     }

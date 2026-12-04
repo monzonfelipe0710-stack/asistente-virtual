@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -79,7 +79,13 @@ function armarMensajeDeSuspension(user: AuthUser, esMiCuenta: boolean, suspendid
   return `Si suspendés la cuenta, ${user.name} no podrá ingresar hasta que la reactives.`;
 }
 
-function FilaDeUsuario({ user, onPress }: { user: AuthUser; onPress: () => void }) {
+const FilaDeUsuario = memo(function FilaDeUsuario({
+  user,
+  onPress,
+}: {
+  user: AuthUser;
+  onPress: (user: AuthUser) => void;
+}) {
   const C = useColors();
   const estado = obtenerEstado(user);
   const active = estado === "Activo";
@@ -87,7 +93,7 @@ function FilaDeUsuario({ user, onPress }: { user: AuthUser; onPress: () => void 
 
   return (
     <Row
-      onPress={onPress}
+      onPress={() => onPress(user)}
       accessibilityLabel={`Ver ${user.name}`}
       style={{ paddingVertical: 14 }}
     >
@@ -113,7 +119,7 @@ function FilaDeUsuario({ user, onPress }: { user: AuthUser; onPress: () => void 
       </View>
     </Row>
   );
-}
+});
 
 // null mientras carga; "error" si no se pudieron traer.
 type SectoresDelEmpleado = SectorApi[] | null | "error";
@@ -195,7 +201,9 @@ export default function UserTable() {
     return filtrarCuentas(cuentas, search, roleFilter);
   }, [cuentas, search, roleFilter]);
 
-  function cargarSectores(cuenta: AuthUser) {
+  const itemsDeTabs = useMemo(() => armarItemsDeTabs(cuentas), [cuentas]);
+
+  const cargarSectores = useCallback((cuenta: AuthUser) => {
     setSectores(null);
     pedidoDeSectores.current = cuenta.id;
     if (cuenta.role !== "Empleado") return;
@@ -206,12 +214,15 @@ export default function UserTable() {
       .catch(() => {
         if (pedidoDeSectores.current === cuenta.id) setSectores("error");
       });
-  }
+  }, []);
 
-  function abrirDetalle(cuenta: AuthUser) {
-    setSelected(cuenta);
-    cargarSectores(cuenta);
-  }
+  const abrirDetalle = useCallback(
+    (cuenta: AuthUser) => {
+      setSelected(cuenta);
+      cargarSectores(cuenta);
+    },
+    [cargarSectores],
+  );
 
   const esMiCuenta = selected?.id === yo?.id;
   const suspendida = selected?.status === "Suspendido";
@@ -262,7 +273,7 @@ export default function UserTable() {
 
       <View style={{ marginTop: Spacing[4] }}>
         <Tabs
-          items={armarItemsDeTabs(cuentas)}
+          items={itemsDeTabs}
           value={roleFilter}
           onChange={setRoleFilter}
         />
@@ -275,7 +286,7 @@ export default function UserTable() {
       <View>
         {filtered.map((user, i) => (
           <Aparecer key={user.id} indice={i}>
-            <FilaDeUsuario user={user} onPress={() => abrirDetalle(user)} />
+            <FilaDeUsuario user={user} onPress={abrirDetalle} />
           </Aparecer>
         ))}
 

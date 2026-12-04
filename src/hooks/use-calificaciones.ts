@@ -30,8 +30,12 @@ export function useCalificaciones(
   });
   const [reporte, setReporte] = useState<ReporteDeCalificacionesApi | null>(null);
   const [quejas, setQuejas] = useState<QuejasPorTramiteApi["porTramite"]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
+  const [cargandoCalificaciones, setCargandoCalificaciones] = useState(true);
+  const [claveDeQuejasCargadas, setClaveDeQuejasCargadas] = useState("");
+  const [errorDeCalificaciones, setErrorDeCalificaciones] = useState("");
+  const [errorDeQuejas, setErrorDeQuejas] = useState("");
+  const [intentoDeQuejas, setIntentoDeQuejas] = useState(0);
+  const claveDeQuejas = [pedido.desde, pedido.hasta, pedido.tramiteId, pedido.version, intentoDeQuejas].join("|");
 
   useEffect(() => {
     let activo = true;
@@ -41,42 +45,78 @@ export function useCalificaciones(
     if (pedido.tramiteId !== null) filtros.tramiteId = pedido.tramiteId;
     if (pedido.calificacion !== null) filtros.calificacion = pedido.calificacion;
 
-    const filtrosDeQuejas: FiltrosDeMetricas = {};
-    if (pedido.desde) filtrosDeQuejas.desde = pedido.desde;
-    if (pedido.hasta) filtrosDeQuejas.hasta = pedido.hasta;
-    if (pedido.tramiteId !== null) filtrosDeQuejas.tramiteId = pedido.tramiteId;
-    const pedidoDeQuejas = esSuper ? Promise.resolve(null) : metricas.pedirSatisfaccion(filtrosDeQuejas);
-
-    Promise.all([consultas.pedirCalificaciones(filtros), pedidoDeQuejas])
-      .then(([datos, datosDeQuejas]) => {
+    consultas
+      .pedirCalificaciones(filtros)
+      .then((datos) => {
         if (!activo) return;
-        setQuejas(esQuejasPorTramite(datosDeQuejas) ? datosDeQuejas.porTramite : []);
         if (!esReporteValido(datos)) {
           setReporte(null);
-          setError("El servidor devolvió un formato inesperado para las calificaciones.");
+          setErrorDeCalificaciones("El servidor devolvió un formato inesperado para las calificaciones.");
           return;
         }
         setReporte(datos);
-        setError("");
+        setErrorDeCalificaciones("");
       })
       .catch((e) => {
         if (!activo) return;
         setReporte(null);
-        setError(mensajeDeError(e, "No se pudieron cargar las calificaciones."));
+        setErrorDeCalificaciones(mensajeDeError(e, "No se pudieron cargar las calificaciones."));
       })
       .finally(() => {
-        if (activo) setCargando(false);
+        if (activo) setCargandoCalificaciones(false);
       });
 
     return () => {
       activo = false;
     };
-  }, [pedido, esSuper, consultas, metricas]);
+  }, [pedido, esSuper, consultas]);
+
+  useEffect(() => {
+    if (esSuper) return;
+
+    let activo = true;
+    const filtrosDeQuejas: FiltrosDeMetricas = {};
+    if (pedido.desde) filtrosDeQuejas.desde = pedido.desde;
+    if (pedido.hasta) filtrosDeQuejas.hasta = pedido.hasta;
+    if (pedido.tramiteId !== null) filtrosDeQuejas.tramiteId = pedido.tramiteId;
+
+    metricas
+      .pedirSatisfaccion(filtrosDeQuejas)
+      .then((datosDeQuejas) => {
+        if (!activo) return;
+        setQuejas(esQuejasPorTramite(datosDeQuejas) ? datosDeQuejas.porTramite : []);
+        setErrorDeQuejas("");
+      })
+      .catch((e) => {
+        if (!activo) return;
+        setErrorDeQuejas(mensajeDeError(e, "No se pudieron cargar las calificaciones."));
+      })
+      .finally(() => {
+        if (activo) setClaveDeQuejasCargadas(claveDeQuejas);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [claveDeQuejas, pedido.desde, pedido.hasta, pedido.tramiteId, pedido.version, esSuper, metricas]);
 
   function pedirDeNuevo(cambios: Partial<Pedido>) {
-    setCargando(true);
+    if (Object.keys(cambios).some((clave) => clave !== "page")) {
+      setIntentoDeQuejas((numero) => numero + 1);
+    }
+    setCargandoCalificaciones(true);
     setPedido((anterior) => ({ ...anterior, ...cambios }));
   }
 
-  return { pedido, reporte, quejas, cargando, error, pedirDeNuevo };
+  const cargandoQuejas = !esSuper && claveDeQuejasCargadas !== claveDeQuejas;
+  const cargando = cargandoCalificaciones || cargandoQuejas;
+  let errorVisibleDeQuejas = "";
+  if (!esSuper) errorVisibleDeQuejas = errorDeQuejas;
+  const error = errorDeCalificaciones || errorVisibleDeQuejas;
+  let reporteVisible = reporte;
+  if (errorVisibleDeQuejas !== "") reporteVisible = null;
+  let quejasVisibles = quejas;
+  if (esSuper) quejasVisibles = [];
+
+  return { pedido, reporte: reporteVisible, quejas: quejasVisibles, cargando, error, pedirDeNuevo };
 }
