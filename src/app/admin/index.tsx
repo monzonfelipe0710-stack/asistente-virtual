@@ -252,24 +252,26 @@ export default function Resumen() {
             : `Hola, ${nombre}. Resumen de tus trámites y la actividad del panel.`
         }
       >
-        {accesos.map((a) => (
+        <View style={styles.accionesDelEncabezado}>
+          {accesos.map((a) => (
+            <Btn
+              key={a.ruta}
+              label={a.titulo}
+              icon={a.icono}
+              variant="secondary"
+              size="md"
+              onPress={() => router.push(a.ruta)}
+            />
+          ))}
           <Btn
-            key={a.ruta}
-            label={a.titulo}
-            icon={a.icono}
-            variant="secondary"
+            label={cargando ? "Actualizando…" : "Actualizar panel"}
+            icon="sync"
+            variant="ghost"
             size="md"
-            onPress={() => router.push(a.ruta)}
+            onPress={actualizar}
+            disabled={cargando}
           />
-        ))}
-        <Btn
-          label={cargando ? "Actualizando…" : "Actualizar panel"}
-          icon="sync"
-          variant="ghost"
-          size="md"
-          onPress={actualizar}
-          disabled={cargando}
-        />
+        </View>
       </PageHeader>
 
       {hayAvisos && (
@@ -410,6 +412,10 @@ export default function Resumen() {
 }
 
 const styles = StyleSheet.create({
+  accionesDelEncabezado: {
+    alignItems: "flex-start",
+    gap: Spacing[3],
+  },
   alerta: {
     gap: Spacing[1],
     marginBottom: Spacing[4],
