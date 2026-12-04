@@ -56,12 +56,20 @@ function textoVacio(busqueda: string, filtro: Filtro) {
 }
 
 // Aceptar y rechazar están en el detalle: la fila solo abre el trámite para revisarlo antes.
-function FilaSolicitud({ tramite, onPress }: { tramite: TramiteApi; onPress: () => void }) {
+function FilaSolicitud({
+  tramite,
+  onPress,
+  ultima,
+}: {
+  tramite: TramiteApi;
+  onPress: () => void;
+  ultima: boolean;
+}) {
   const C = useColors();
   const detalle = [tramite.sector.nombre, tramite.encargado.nombre, formatearCosto(tramite.costo)].join(" · ");
 
   return (
-    <Row style={{ paddingVertical: 14 }}>
+    <Row style={{ paddingVertical: 14, borderBottomWidth: ultima ? 0 : 1 }}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -169,7 +177,7 @@ export default function Solicitudes() {
         {!cargando &&
           paginatedItems.map((t: TramiteApi, i: number) => (
             <Aparecer key={t.id} indice={i}>
-              <FilaSolicitud tramite={t} onPress={() => setVerId(t.id)} />
+              <FilaSolicitud tramite={t} onPress={() => setVerId(t.id)} ultima={i === paginatedItems.length - 1} />
             </Aparecer>
           ))}
 

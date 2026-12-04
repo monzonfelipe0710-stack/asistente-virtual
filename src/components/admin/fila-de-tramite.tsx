@@ -14,14 +14,20 @@ export function FilaTramite({
   tramite,
   soloMios,
   onPress,
+  ultima,
 }: {
   tramite: TramiteApi;
   soloMios: boolean;
   onPress: () => void;
+  ultima: boolean;
 }) {
   const C = useColors();
   return (
-    <Row onPress={onPress} accessibilityLabel={`Ver ${tramite.nombre}`} style={{ paddingVertical: 14 }}>
+    <Row
+      onPress={onPress}
+      accessibilityLabel={`Ver ${tramite.nombre}`}
+      style={{ paddingVertical: 14, borderBottomWidth: ultima ? 0 : 1 }}
+    >
       <View style={styles.linea}>
         <View style={styles.cuerpo}>
           <Text style={[Type.rowTitle, { color: C.ink }]} numberOfLines={2}>

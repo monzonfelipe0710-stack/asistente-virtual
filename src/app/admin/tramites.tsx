@@ -194,7 +194,12 @@ export default function Tramites() {
         {!cargando &&
           paginatedItems.map((t: TramiteApi, i: number) => (
             <Aparecer key={t.id} indice={i}>
-              <FilaTramite tramite={t} soloMios={soloMios} onPress={() => setVerId(t.id)} />
+              <FilaTramite
+                tramite={t}
+                soloMios={soloMios}
+                onPress={() => setVerId(t.id)}
+                ultima={i === paginatedItems.length - 1}
+              />
             </Aparecer>
           ))}
 
