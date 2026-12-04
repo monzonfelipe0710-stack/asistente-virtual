@@ -1,0 +1,40 @@
+import { Platform } from "react-native";
+
+import { ApiDeAuth } from "@/services/api/api-de-auth";
+import { ApiDeConsultas } from "@/services/api/api-de-consultas";
+import { ApiDeDocumentos } from "@/services/api/api-de-documentos";
+import { ApiDeMesas } from "@/services/api/api-de-mesas";
+import { ApiDeMetricas } from "@/services/api/api-de-metricas";
+import { ApiDeSectores } from "@/services/api/api-de-sectores";
+import { ApiDeTramites } from "@/services/api/api-de-tramites";
+import { ApiDeUsuarios } from "@/services/api/api-de-usuarios";
+import { AdaptadorDeDocumentPicker } from "./adaptador-de-document-picker";
+import { AdaptadorDePortapapeles } from "./adaptador-de-portapapeles";
+import { ClienteHttp } from "./cliente-http";
+import { FabricaDePartesDeArchivo } from "./fabrica-de-partes-de-archivo";
+import type { Portapapeles } from "./portapapeles";
+import { RepositorioDeConversaciones } from "./repositorio-de-conversaciones";
+import { RepositorioDeSesion } from "./repositorio-de-sesion";
+import type { SelectorDeArchivos } from "./selector-de-archivos";
+import { ServicioDeSesion } from "./servicio-de-sesion";
+import type { ObservableDeSesion, SesionHttp } from "./sesion-http";
+import { almacenamiento } from "./storage";
+import type { Transporte } from "./transporte";
+
+export const transporte: Transporte = ClienteHttp.obtenerInstancia();
+export const sesionHttp: SesionHttp = ClienteHttp.obtenerInstancia();
+export const observableDeSesion: ObservableDeSesion = ClienteHttp.obtenerInstancia();
+
+export const apiDeAuth = new ApiDeAuth(transporte);
+export const apiDeUsuarios = new ApiDeUsuarios(transporte);
+export const apiDeSectores = new ApiDeSectores(transporte);
+export const apiDeMesas = new ApiDeMesas(transporte);
+export const apiDeTramites = new ApiDeTramites(transporte);
+export const apiDeDocumentos = new ApiDeDocumentos(transporte, new FabricaDePartesDeArchivo(), () => Platform.OS);
+export const apiDeConsultas = new ApiDeConsultas(transporte);
+export const apiDeMetricas = new ApiDeMetricas(transporte);
+export const repositorioDeSesion = new RepositorioDeSesion(almacenamiento);
+export const servicioDeSesion = new ServicioDeSesion(apiDeAuth, apiDeConsultas, apiDeUsuarios, repositorioDeSesion, sesionHttp);
+export const repositorioDeConversaciones = new RepositorioDeConversaciones(almacenamiento);
+export const portapapeles: Portapapeles = new AdaptadorDePortapapeles();
+export const selectorDeArchivos: SelectorDeArchivos = new AdaptadorDeDocumentPicker();
